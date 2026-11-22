@@ -34,7 +34,7 @@ export async function syncPush(state, today, t, name) {
   if (!pushIsOn()) return;
   const days = nudgeDays(state.batches, today);
   const texts = Object.fromEntries(days.map(({ day, batches }) => [day, t('push.body', { list: batches.map(name).join(', ') })]));
-  const words = { body: t('push.generic'), days: texts };
+  const words = { title: t('push.title'), body: t('push.generic'), days: texts };
   await (await caches.open(CACHE)).put('/push-text', new Response(JSON.stringify(words)));
   const list = JSON.stringify(Object.keys(texts));
   if (localStorage.getItem(FLAG) === list) return;

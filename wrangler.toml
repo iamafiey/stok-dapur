@@ -1,0 +1,8 @@
+# Cloudflare Pages config (npm run deploy). The KV store holds push addresses + dates for expiry notifications.
+name = "stok-dapur"
+pages_build_output_dir = "dist"
+compatibility_date = "2024-09-23"
+
+[[kv_namespaces]]
+binding = "PUSH"
+id = "9a776181ab494708803dfb5746176d9e"

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { GoodMark, Icon, InstallHint, Sheet } from './ui.jsx';
+import { GoodMark, Icon, InstallHint, PushRow, Sheet } from './ui.jsx';
 import { WeekStrip, useDayLabel } from './plan.jsx';
 import { Cover, EmptyArt, FoodTile, Blob } from './Art.jsx';
 import { useLang } from './lang.jsx';
@@ -199,6 +199,7 @@ export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecip
               <button className="link-btn" onClick={onClearSample}>{t('stock.clearSample')}</button>
             </p>
           )}
+          <PushRow state={state} today={today} />
         </>
       )}
     </>

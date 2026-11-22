@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon, LangToggle, remindInCalendar } from './ui.jsx';
+import { Icon, LangToggle } from './ui.jsx';
 import { StokScreen, ShopScreen, ResipiScreen, KalendarScreen } from './Screens.jsx';
 import {
   AddChoiceSheet, BatchSheet, CookedSheet, StackSheet, DateSheet, FrozenSheet, ItemSheet, OneOffSheet, RecipeFormSheet, RecipeSheet,
@@ -8,9 +8,10 @@ import {
   addOneOff, closeBatch, deleteItem, deleteRecipe, fmtDate, loadState, saveItem, saveRecipe,
   saveState, setBatchNote, setRecipeStatus, sweep, todayISO, uid,
   addToBuy, removeToBuy, settleToBuy, logCooked, freezeBatch, addToPlan, removeFromPlan, isPlanned,
-  STORAGE_KEY, reminderDays, tipForPurchase, toggleBasket, tripQuestions, doneShopping, usualDays,
+  STORAGE_KEY, tipForPurchase, toggleBasket, tripQuestions, doneShopping, usualDays,
 } from './logic.js';
 import { cleanPhotos } from './photos.js';
+import { syncPush } from './push.js';
 import { sampleBatches, seedState } from './seed.js';
 import { useLang } from './lang.jsx';
 import { PlanDaySheet, PlanPickSheet, markPlanned, useDayLabel } from './plan.jsx';
@@ -46,11 +47,10 @@ export default function App() {
   }, []);
 
   // A storage tip makes the toast two lines, so it stays a little longer.
-  // A tip or a second button gives more to read or reach, so the toast stays a little longer.
-  const showToast = useCallback((msg, undo, warn = false, tip = null, extra = null) => {
+  const showToast = useCallback((msg, undo, warn = false, tip = null) => {
     clearTimeout(timer.current);
-    setToast({ msg, undo, warn, tip, extra });
-    timer.current = setTimeout(() => setToast(null), tip || extra ? 10000 : 7000);
+    setToast({ msg, undo, warn, tip });
+    timer.current = setTimeout(() => setToast(null), tip ? 10000 : 7000);
   }, []);
 
   /* keep a copy in the browser; say so (once) if that fails */
@@ -63,6 +63,12 @@ export default function App() {
     if (ok) saveWarned.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
+
+  /* expiry notifications on: keep the phone's words and the server's mornings up to date */
+  useEffect(() => {
+    syncPush(state, today, t, name).catch(() => {}); // offline: tries again on the next change or open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, today, lang]);
 
   /* new day while the app stays open: refresh the date and clear the forgotten ones */
   useEffect(() => {
@@ -77,7 +83,7 @@ export default function App() {
   }, []);
 
   // Every change that has an undo goes through here.
-  const commit = (next, msg, tip = null, extra = null) => {
+  const commit = (next, msg, tip = null) => {
     const prev = state;
     setState(next);
     showToast(
@@ -87,8 +93,7 @@ export default function App() {
         setToast(null);
       },
       false,
-      tip,
-      extra
+      tip
     );
   };
 
@@ -126,10 +131,7 @@ export default function App() {
         break;
       }
     }
-    const remind = reminderDays(r.added, today).length
-      ? { label: t('remind.btn'), onClick: () => remindInCalendar(r.added, today, t, name) }
-      : null;
-    commit(r.state, t('toast.trip', { n: r.added.length, date: fmtDate(today, lang) }), tip, remind);
+    commit(r.state, t('toast.trip', { n: r.added.length, date: fmtDate(today, lang) }), tip);
   };
   // Only items that need a date or fresh/frozen ask, one small sheet after another.
   const onDoneShopping = () => (tripQuestions(state).length ? push({ t: 'trip', i: 0, answers: {} }) : finishTrip({}));
@@ -401,7 +403,7 @@ export default function App() {
       {sheet}
 
       {toast && (
-        <div className={`toast ${toast.warn ? 'warn' : ''} ${toast.extra ? 'two' : ''} ${sheet ? 'under-sheet' : ''}`} role="status" aria-live="polite">
+        <div className={`toast ${toast.warn ? 'warn' : ''} ${sheet ? 'under-sheet' : ''}`} role="status" aria-live="polite">
           <span>
             {toast.msg}
             {toast.tip && (
@@ -414,14 +416,7 @@ export default function App() {
               </span>
             )}
           </span>
-          <span className="toast-btns">
-            {toast.extra && (
-              <button onClick={toast.extra.onClick}>
-                <Icon name="bell" size={18} /> {toast.extra.label}
-              </button>
-            )}
-            {toast.undo && <button onClick={toast.undo}>{t('common.undo')}</button>}
-          </span>
+          {toast.undo && <button onClick={toast.undo}>{t('common.undo')}</button>}
         </div>
       )}
 

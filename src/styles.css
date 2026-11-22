@@ -322,10 +322,7 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
   display: flex; align-items: center; gap: 8px; justify-content: space-between; font-weight: 600;
   animation: rise .2s ease;
 }
-.toast-btns { flex: none; display: flex; gap: 6px; }
-.toast.two { flex-wrap: wrap; padding-top: 12px; } /* two buttons: give them their own row so the message keeps its width */
-.toast.two .toast-btns { width: 100%; justify-content: flex-end; }
-.toast button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 2px solid #fff; background: transparent; color: #fff; font-weight: 700; }
+.toast button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid #fff; background: transparent; color: #fff; font-weight: 700; }
 .toast.warn { background: var(--tomato); }
 
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
@@ -692,6 +689,18 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .app:has(.done-bar) .toast { bottom: calc(var(--bar-h) + 76px + env(safe-area-inset-bottom)); }
 .empty + section, .empty + .card { margin-top: 28px; padding-top: 8px; border-top: 1px solid var(--line); }
 
-/* calendar reminder: a quiet green link, not a button that competes with Used / Binned */
-.remind-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0; border: none; background: none;
-  font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--green); }
+/* expiry notifications: a quiet row at the end of Stock, with an on/off switch */
+.push-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: var(--section-gap); padding: 12px 8px 12px 16px;
+  border-radius: 18px; background: var(--card); color: var(--green); }
+.push-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.push-txt b { font-weight: 600; }
+.push-txt span, .push-row .small { font-size: var(--fs-meta); color: var(--sage); }
+.push-row .small { flex-basis: 100%; margin: 0; }
+/* 44px tap target around a 52x30 track */
+.switch { flex: none; display: grid; place-items: center; width: 60px; height: 44px; padding: 0; border: none; background: none; }
+.switch span { position: relative; width: 52px; height: 30px; border-radius: 999px; border: 2px solid var(--sage); background: var(--cream); transition: background .15s; }
+.switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--sage); transition: transform .15s; }
+.switch[aria-checked='true'] span { border-color: var(--green); background: var(--green); }
+.switch[aria-checked='true'] span::after { transform: translateX(22px); background: #fff; }
+.switch:disabled { opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .switch span, .switch span::after { transition: none; } }

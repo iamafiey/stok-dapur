@@ -1,0 +1,15 @@
+name = "stok-dapur-nudge"
+main = "index.js"
+compatibility_date = "2024-09-23"
+workers_dev = false
+
+[triggers]
+crons = ["0 1 * * *"] # 9:00 Malaysia time
+
+[vars]
+VAPID_PUBLIC_KEY = "BHokP3L5ioAphwHnhnJ0Hj9re8-6UjnQykbgdBNDzd9S8UaaSph82071xprYeZSlojV9LzIGD8Gcsy6VlUr26-Y"
+VAPID_SUBJECT = "https://stok-dapur.pages.dev"
+
+[[kv_namespaces]]
+binding = "PUSH"
+id = "9a776181ab494708803dfb5746176d9e"

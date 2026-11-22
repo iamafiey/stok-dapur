@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Sheet, Icon, remindInCalendar, CalendarTest } from './ui.jsx';
+import { Sheet, Icon } from './ui.jsx';
 import { Cover, FoodTile } from './Art.jsx';
 import { fetchCover, putPhoto, shrink } from './photos.js';
 import { DateField } from './DateField.jsx';
@@ -7,7 +7,7 @@ import { GROUP_ORDER, STORAGE_TIPS } from './i18n.js';
 import { useLang } from './lang.jsx';
 import {
   addMonths, batchesForMains, cookedLabel, daysLeft, fmtDate, fmtDateYear, guessKind, isOnToBuy, leftLabel, leftTone,
-  recipesForItem, reminderDays, guessFood, canFreeze, safeLink, inStock, uid, cleanMinutes, recipeMatch, splitQty,
+  recipesForItem, guessFood, canFreeze, safeLink, inStock, uid, cleanMinutes, recipeMatch, splitQty,
 } from './logic.js';
 
 /* ---------- small pieces ---------- */
@@ -319,12 +319,6 @@ export function BatchSheet({ state, batch, today, onNote, onUsed, onBinned, onFr
         {batch.frozen && <span className="fact">{t('batch.frozen')}</span>}
         <span className={`chip ${leftTone(n)}`}>{leftLabel(n, lang)}</span>
       </div>
-      {reminderDays([batch], today).length > 0 && (
-        <button className="remind-link" aria-label={t('remind.aria', { name: label })} onClick={() => remindInCalendar([batch], today, t, name)}>
-          <Icon name="bell" size={18} /> {t('remind.btn')}
-        </button>
-      )}
-      <CalendarTest />
       {STORAGE_TIPS[batch.key] && (
         <p className="keep-tip">
           <Icon name="leaf" size={18} />

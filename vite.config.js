@@ -30,6 +30,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // /api/* are Pages Functions: let them reach the network, never answer them with the app shell
         navigateFallbackDenylist: [/^\/api\//],
+        // expiry notifications: push and notification-tap handlers
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

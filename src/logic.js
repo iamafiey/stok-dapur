@@ -381,11 +381,6 @@ export function cleanMinutes(v) {
   return n >= 1 && n <= 600 ? n : undefined;
 }
 
-// Photo changes don't count as editing, so starter recipes still follow the language.
-export function setRecipeCover(state, recipeId, cover) {
-  return { ...state, recipes: state.recipes.map((r) => (r.id === recipeId ? { ...r, cover } : r)) };
-}
-
 // No photo: pick the main that says most about the dish. Protein, then veg & herbs, then fruit,
 // then any other known food, then the first main; null means the chef hat.
 const COVER_RANK = { protein: 0, sayur: 1, buah: 2 };

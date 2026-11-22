@@ -9,7 +9,7 @@ import {
   libraryView, recipeMatchesQuery, guessKind, findFood, addToBuy, settleToBuy, isOnToBuy, toBuyList,
   logCooked, batchesForMains, oneShort, mainKeys, cookedLabel, needToBuy, freezeBatch, canFreeze,
   planDays, weekdayIndex, planFor, addToPlan, removeFromPlan, prunePlan, planSuggestions, planNeeds,
-  coverFood, sourceLine, cleanMinutes, setRecipeCover, tipForPurchase,
+  coverFood, sourceLine, cleanMinutes, tipForPurchase,
 } from '../src/logic.js';
 import { STR, FOODS, SEED_TEXT, STORAGE_TIPS, keyFromName, foodName, recipeView, makeT, groupOf } from '../src/i18n.js';
 import { seedState, sampleBatches } from '../src/seed.js';
@@ -569,15 +569,6 @@ test('saving keeps cover and minutes; quick filter is 30 min or less', () => {
   assert.equal(q.minutes, 20);
   const ids = Object.values(libraryView(s, { quick: true }).groups).flat().map((x) => x.recipe.id);
   assert.deepEqual(ids, ['q']);
-});
-
-test('setting a cover does not mark a starter recipe as edited', () => {
-  const s = seedState();
-  const id = s.recipes[0].id;
-  const next = setRecipeCover(s, id, 'p9');
-  assert.equal(next.recipes[0].cover, 'p9');
-  assert.ok(!next.recipes[0].edited);
-  assert.equal(setRecipeCover(next, id, null).recipes[0].cover, null);
 });
 
 test('cover function refuses non-http and local or private links without fetching', async () => {

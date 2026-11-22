@@ -380,7 +380,7 @@ export function BatchSheet({ state, batch, today, onNote, onUsed, onBinned, onFr
 
 /* ---------- one recipe ---------- */
 
-export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, onDelete, onClose, onAddToBuy, onCooked, onPlan, onCover, plannedLabel }) {
+export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, onDelete, onClose, onAddToBuy, onCooked, onPlan, plannedLabel }) {
   const { t, name, lang } = useLang();
   const cooked = recipe.cookedOn || [];
   const [note, setNote] = useState(recipe.note || '');
@@ -462,7 +462,7 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
             const { qty, rest } = ingLine(i);
             return (
               <li key={idx} className={have ? '' : 'miss'}>
-                <span className="q">{qty}</span>
+                {qty && <span className="q">{qty}</span>}
                 <span className="n">
                   {rest}
                   <span className="small"> · {have ? t('rs.have') : t('rs.miss')}</span>
@@ -494,7 +494,7 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
               const { qty, rest } = ingLine(i);
               return (
                 <li key={idx} className="basic">
-                  <span className="q">{qty}</span>
+                  {qty && <span className="q">{qty}</span>}
                   <span className="n">{rest}</span>
                 </li>
               );
@@ -516,11 +516,6 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
             {t('rs.noSteps')} {link ? t('rs.noStepsLink') : t('rs.noStepsEdit')}
           </p>
         )}
-      </div>
-
-      <div className="sec">
-        <h3>{t('cover.label')}</h3>
-        <CoverPicker cover={recipe.cover} link={recipe.link} onChange={(id) => onCover(recipe.id, id)} />
       </div>
 
       <label className="field">

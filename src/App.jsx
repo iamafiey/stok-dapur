@@ -8,7 +8,7 @@ import {
   addOneOff, closeBatch, deleteItem, deleteRecipe, fmtDate, loadState, saveItem, saveRecipe,
   saveState, setBatchNote, setRecipeStatus, sweep, todayISO, uid,
   addToBuy, removeToBuy, settleToBuy, logCooked, freezeBatch, addToPlan, removeFromPlan, isPlanned,
-  setRecipeCover, STORAGE_KEY, tipForPurchase, toggleBasket, tripQuestions, doneShopping, usualDays,
+  STORAGE_KEY, tipForPurchase, toggleBasket, tripQuestions, doneShopping, usualDays,
 } from './logic.js';
 import { cleanPhotos } from './photos.js';
 import { sampleBatches, seedState } from './seed.js';
@@ -33,8 +33,6 @@ export default function App() {
   const timer = useRef(null);
   const day = useDayLabel(today);
   const saveWarned = useRef(false);
-  const stateRef = useRef(state);
-  stateRef.current = state;
 
   /* on open: drop photos no recipe uses any more (deleted or replaced last time; Undo has long expired) */
   useEffect(() => {
@@ -236,15 +234,6 @@ export default function App() {
               return days.length ? t('plan.on', { days: days.map(day.short).join(', ') }) : '';
             })()}
             onNote={(id, note) => setState((s) => setRecipeStatus(s, id, raw.status, note))}
-            onCover={(id, cover) => {
-              // Photos arrive after an await, so build on the latest state, not this render's.
-              const prev = stateRef.current;
-              setState(setRecipeCover(prev, id, cover));
-              showToast(t(cover ? 'toast.coverSaved' : 'toast.coverRemoved', { name: recipe.title }), () => {
-                setState(prev);
-                setToast(null);
-              });
-            }}
             onStatus={(id, status, note) => {
               const key = status === 'good' ? 'toast.recipeGood' : 'toast.recipeUntried';
               commit(setRecipeStatus(state, id, status, note), t(key, { name: recipe.title }));

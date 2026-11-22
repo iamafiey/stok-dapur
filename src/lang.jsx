@@ -34,7 +34,12 @@ export function LangProvider({ children }) {
       setLang,
       t: makeT(lang),
       name: (entry) => foodName(entry, lang),
-      rv: (recipe) => recipeView(recipe, lang),
+      // For display: first letter capitalised. The stored title is left as typed.
+      rv: (recipe) => {
+        const v = recipeView(recipe, lang);
+        const title = v.title ? v.title.charAt(0).toLocaleUpperCase() + v.title.slice(1) : v.title;
+        return title === v.title ? v : { ...v, title };
+      },
     }),
     [lang, setLang]
   );

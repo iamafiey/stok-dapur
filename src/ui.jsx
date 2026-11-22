@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   IconCalendar, IconCamera, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
-  IconFridge, IconLayoutGrid, IconLink, IconList, IconListCheck, IconPencil, IconAdjustmentsHorizontal, IconPlus, IconSearch, IconSnowflake, IconX,
+  IconFridge, IconLayoutGrid, IconTrash, IconLink, IconList, IconListCheck, IconPencil, IconAdjustmentsHorizontal, IconPlus, IconSearch, IconSnowflake, IconX,
 } from '@tabler/icons-react';
 import { LANGS } from './i18n.js';
 import { useLang } from './lang.jsx';
@@ -28,11 +28,23 @@ const ICONS = {
   camera: IconCamera,
   grid: IconLayoutGrid,
   rows: IconList,
+  bin: IconTrash,
 };
 
 export function Icon({ name, size = 24, stroke = 2 }) {
   const C = ICONS[name];
   return <C size={size} stroke={stroke} aria-hidden="true" />;
+}
+
+// Shown only on cooked-and-good recipes. Untried ones get no marker.
+export function GoodMark() {
+  const { t } = useLang();
+  return (
+    <span className="good-mark" role="img" aria-label={t('rc.dotGood')}>
+      <Icon name="check" size={13} stroke={3} />
+      {t('rc.good')}
+    </span>
+  );
 }
 
 // EN | BM switch, top right of every screen.

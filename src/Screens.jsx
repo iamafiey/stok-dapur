@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon, InstallHint, Sheet } from './ui.jsx';
+import { GoodMark, Icon, InstallHint, Sheet } from './ui.jsx';
 import { WeekStrip, useDayLabel } from './plan.jsx';
 import { Cover, FoodTile, FridgeTile, Blob } from './Art.jsx';
 import { useLang } from './lang.jsx';
-import { DOW, GROUP_ORDER } from './i18n.js';
+import { DOW, GROUP_ORDER, SEED_TEXT } from './i18n.js';
 import {
   activeBatches, agoLabel, BUCKETS, cookableNow, cookedLabel, countInStock, dayMap, daysLeft, fmtDate, fmtMonthYear,
   isOnToBuy, lastCooked, sourceLine, needToBuy, planFor, recipeBucket, leftLabel, leftTone, libraryView, mainKeys, monthGrid, oneShort, recipeMatch, toBuyList,
@@ -83,7 +83,7 @@ function StockGroups({ stock, today, onOpen, onOpenStack }) {
   );
 }
 
-export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecipe, onOpenDay, onAddToBuy, goSenarai, goResipi, onFillSample, onClearSample }) {
+export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecipe, onOpenDay, onAddToBuy, onUsed, onBinned, goSenarai, goResipi, onFillSample, onClearSample }) {
   const { t, name, lang, rv } = useLang();
   const stock = activeBatches(state);
   const urgent = useFirst(state, today);
@@ -97,7 +97,7 @@ export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecip
   return (
     <>
       <h1 className="title">{t('stock.title')}</h1>
-      <p className="sub">{t('stock.sub')}</p>
+      {!stock.some((b) => !b.sample) && <p className="sub">{t('stock.sub')}</p>}
       <InstallHint />
 
       {stock.length === 0 ? (
@@ -119,11 +119,22 @@ export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecip
               <p>{t('stock.hero.count', { n: urgent.length })}</p>
               <div className="plate">
                 {urgent.slice(0, 4).map((b) => (
-                  <button key={b.id} className="hero-btn" onClick={() => onOpenBatch(b.id)}>
-                    <FoodTile entry={b} size={34} />
-                    <b>{name(b)}</b>
-                    <span className="when">{leftLabel(daysLeft(b.expiresOn, today), lang)}</span>
-                  </button>
+                  // One row per batch, so Used / Threw away act on exactly this one.
+                  <div key={b.id} className="hero-row">
+                    <button className="hero-btn" onClick={() => onOpenBatch(b.id)}>
+                      <FoodTile entry={b} size={34} />
+                      <span className="hero-txt">
+                        <b>{name(b)}</b>
+                        <span className="when">{leftLabel(daysLeft(b.expiresOn, today), lang)}</span>
+                      </span>
+                    </button>
+                    <button className="hero-act" aria-label={t('use.used', { name: name(b) })} title={t('use.used', { name: name(b) })} onClick={() => onUsed(b)}>
+                      <Icon name="check" size={20} stroke={2.5} />
+                    </button>
+                    <button className="hero-act" aria-label={t('use.binned', { name: name(b) })} title={t('use.binned', { name: name(b) })} onClick={() => onBinned(b)}>
+                      <Icon name="bin" size={20} />
+                    </button>
+                  </div>
                 ))}
                 {urgent.length > 4 && (
                   <p style={{ fontSize: 14, margin: '6px 0 4px' }}>{t('stock.hero.more', { n: urgent.length - 4 })}</p>
@@ -240,7 +251,7 @@ function JumpBar({ sections, prefix = 'sec-' }) {
   );
 }
 
-export function SenaraiScreen({ state, today, onTick, onEditItem, onNewItem, onOneOff, onBuyOneOff, onRemoveBuy, onBuyPlanned }) {
+export function SenaraiScreen({ state, today, onTick, onEditItem, onBuyOneOff, onRemoveBuy, onBuyPlanned }) {
   const { t, name, lang, rv } = useLang();
   const day = useDayLabel(today);
   const planLabels = (uses) => uses.map((u) => t('plan.forDay', { day: day.short(u.iso), title: rv(u.recipe).title }));
@@ -255,16 +266,16 @@ export function SenaraiScreen({ state, today, onTick, onEditItem, onNewItem, onO
     onTick(item);
   };
   const need = needToBuy(state, today);
-  const needIds = new Set(need.items.map((x) => x.item.id));
+  const needIds = new Set([...need.items, ...need.soon].map((x) => x.item.id));
   const groups = GROUP_ORDER
     .map((g) => [g, state.items.filter((i) => !needIds.has(i.id) && (GROUP_ORDER.includes(i.group) ? i.group : 'lain') === g)])
     .filter(([, l]) => l.length);
   const needCount = need.items.length + need.extras.length + need.planExtras.length;
 
-  const row = (item, extra) => {
+  const row = (item, extra, wanted = !!extra) => {
     const n = countInStock(state, item.id);
     return (
-      <div key={item.id} className={`card tickrow ${extra ? 'wanted' : ''}`}>
+      <div key={item.id} className={`card tickrow ${wanted ? 'wanted' : ''}`}>
         <button
           className={`tick ${flash === item.id ? 'flash' : ''}`}
           aria-label={t('list.bought', { name: name(item) })}
@@ -279,7 +290,7 @@ export function SenaraiScreen({ state, today, onTick, onEditItem, onNewItem, onO
             {extra ? extra.status : n > 0 ? t('list.inStock', { n }) : t('list.none')}
             {item.hasExpiry ? ` · ${t('list.needsDate')}` : ''}
           </span>
-          {extra && extra.forTitles.length > 0 && <span className="count for">{t('buy.for', { title: extra.forTitles.join(', ') })}</span>}
+          {extra && extra.forTitles && extra.forTitles.length > 0 && <span className="count for">{t('buy.for', { title: extra.forTitles.join(', ') })}</span>}
         </span>
         <button className="edit-btn" aria-label={t('list.edit', { name: name(item) })} onClick={() => onEditItem(item.id)}>
           <Icon name="pencil" size={20} />
@@ -289,9 +300,7 @@ export function SenaraiScreen({ state, today, onTick, onEditItem, onNewItem, onO
   };
 
   const statusOf = (x) =>
-    x.reason === 'low'
-      ? t('need.low', { left: leftLabel(x.left, lang) })
-      : x.reason === 'out'
+    x.reason === 'out'
         ? t('need.out')
         : x.reason === 'plan'
           ? t('need.plan')
@@ -300,19 +309,13 @@ export function SenaraiScreen({ state, today, onTick, onEditItem, onNewItem, onO
   return (
     <>
       <h1 className="title">{t('list.title')}</h1>
-      <p className="sub">{t('list.sub')}</p>
-      <div className="row" style={{ marginTop: 16 }}>
-        <button className="btn small-btn" onClick={onNewItem}>
-          <Icon name="plus" size={18} /> {t('list.addItem')}
-        </button>
-        <button className="btn small-btn" onClick={onOneOff}>
-          <Icon name="plus" size={18} /> {t('list.addOther')}
-        </button>
-      </div>
+      {/* Starter items are there from day one, so "learned" means you've ticked something. */}
+      {!state.batches.some((b) => b.itemId && !b.sample) && <p className="sub">{t('list.sub')}</p>}
 
       <JumpBar
         sections={[
           ...(needCount > 0 ? [{ id: 'need', label: t('need.title'), n: needCount, hot: true }] : []),
+          ...(need.soon.length > 0 ? [{ id: 'soon', label: t('need.soon'), n: need.soon.length }] : []),
           ...groups.map(([g, list]) => ({ id: g, label: t(`group.${g}`), n: list.length })),
         ]}
       />
@@ -334,7 +337,7 @@ export function SenaraiScreen({ state, today, onTick, onEditItem, onNewItem, onO
                   <span className="name">{name(e)}</span>
                   <span className="count for">{t('buy.for', { title: e.recipeTitle })}</span>
                 </span>
-                <button className="edit-btn" aria-label={t('buy.remove', { name: name(e) })} onClick={() => onRemoveBuy(e)}>
+                <button className="edit-btn" aria-label={t('buy.remove', { name: name(e) })} title={t('buy.removeTip')} onClick={() => onRemoveBuy(e)}>
                   <Icon name="x" size={20} />
                 </button>
               </div>
@@ -351,6 +354,19 @@ export function SenaraiScreen({ state, today, onTick, onEditItem, onNewItem, onO
                 </span>
               </div>
             ))}
+          </div>
+        </section>
+      )}
+
+      {need.soon.length > 0 && (
+        <section id="sec-soon" className="jump-target" aria-label={t('need.soon')}>
+          <h2 className="group-title">
+            {t('need.soon')} <small>{need.soon.length}</small>
+          </h2>
+          <div className="list">
+            {need.soon.map((x) =>
+              row(x.item, { status: `${t('list.inStock', { n: countInStock(state, x.item.id) })} · ${leftLabel(x.left, lang)}` }, false)
+            )}
           </div>
         </section>
       )}
@@ -381,7 +397,7 @@ export function RecipeCard({ row, state, today, onOpen, onAddToBuy }) {
   const good = r.status === 'good';
   const parts = [];
   if (row.bucket === 'details') parts.push(t('rc.addDetails'));
-  else if (row.bucket === 'ready') parts.push(t('rc.haveAll', { n: total }));
+  else if (row.bucket === 'ready') parts.push(t('rc.allInStock'));
   else if (m.mainsHave.length === 0) parts.push(t('rc.needOnly', { list: mainsLine(m.mainsMissing, name, t, 2) }));
   else {
     parts.push(t('rc.haveSome', { have: m.mainsHave.length, n: total }));
@@ -394,12 +410,12 @@ export function RecipeCard({ row, state, today, onOpen, onAddToBuy }) {
   return (
     <div className={`card rc2 b-${row.bucket}`}>
       <button className="rc2-main" onClick={() => onOpen(r.id)}>
-        <span className="thumb-wrap">
-          <Cover recipe={r} className="thumb" />
-          <span className={`sdot ${good ? 'good' : ''}`} role="img" aria-label={good ? t('rc.dotGood') : t('rc.dotUntried')} />
-        </span>
+        <Cover recipe={r} className="thumb" />
         <span className="rc2-text">
-          <span className="t">{r.title}</span>
+          <span className="t">
+            {r.title}
+            {good && <GoodMark />}
+          </span>
           <span className="s">{parts.join(' · ')}</span>
         </span>
       </button>
@@ -424,8 +440,7 @@ function RecipeTile({ row, state, onOpen, onAddToBuy }) {
   const r = rv(row.recipe);
   const m = row.match;
   const good = r.status === 'good';
-  const badge =
-    row.bucket === 'ready' ? t('rc.ready') : row.bucket === 'details' ? t('rc.g.details') : t('rc.needOnly', { list: mainsLine(m.mainsMissing, name, t, 1) });
+  const badge = row.bucket === 'details' ? t('rc.g.details') : t('rc.needOnly', { list: mainsLine(m.mainsMissing, name, t, 1) });
   const src = sourceLine(r.link);
   const missing = row.bucket === 'missing1' ? m.mainsMissing[0] : null;
   const onList = missing && isOnToBuy(state, missing, r.id);
@@ -435,8 +450,9 @@ function RecipeTile({ row, state, onOpen, onAddToBuy }) {
         <span className="rtile-cover">
           <Cover recipe={r} />
           {r.minutes ? <span className="cpill time">{t('rc.min', { n: r.minutes })}</span> : null}
-          <span className={`sdot ${good ? 'good' : ''}`} role="img" aria-label={good ? t('rc.dotGood') : t('rc.dotUntried')} />
-          <span className={`cpill badge ${row.bucket === 'ready' ? 'ready' : ''}`}>{badge}</span>
+          {good && <GoodMark />}
+          {/* "Ready now" already says it in the heading */}
+          {row.bucket !== 'ready' && <span className="cpill badge">{badge}</span>}
         </span>
         <span className="t">{r.title}</span>
         {src && <span className="s">{src}</span>}
@@ -500,7 +516,8 @@ export function ResipiScreen({ state, today, onOpen, onNew, onAddToBuy, onOpenDa
   return (
     <>
       <h1 className="title">{t('rc.title')}</h1>
-      <p className="sub">{t('rc.sub')}</p>
+      {/* Starter recipes don't count: only ones you added or edited. */}
+      {state.recipes.filter((r) => !SEED_TEXT[r.id] || r.edited).length < 3 && <p className="sub">{t('rc.sub')}</p>}
 
       {state.recipes.length > 0 && <WeekStrip state={state} today={today} onOpenDay={onOpenDay} />}
 

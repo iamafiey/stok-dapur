@@ -362,10 +362,13 @@ export function setRecipeCover(state, recipeId, cover) {
   return { ...state, recipes: state.recipes.map((r) => (r.id === recipeId ? { ...r, cover } : r)) };
 }
 
-// No photo: the first main we have a sticker for, else the first main, else null (chef hat).
+// No photo: pick the main that says most about the dish. Protein, then veg & herbs, then fruit,
+// then any other known food, then the first main; null means the chef hat.
+const COVER_RANK = { protein: 0, sayur: 1, buah: 2 };
 export function coverFood(recipe) {
   const mains = recipe.ingredients.filter((i) => i.kind === 'main');
-  const m = mains.find((i) => i.key) || mains[0];
+  const rank = (i) => (i.key ? COVER_RANK[groupOf(i.key)] ?? 3 : 4);
+  const m = mains.reduce((best, i) => (best && rank(best) <= rank(i) ? best : i), null);
   return m ? { key: m.key || null, name: m.name, group: (m.key && groupOf(m.key)) || 'lain' } : null;
 }
 
@@ -692,10 +695,12 @@ export function needToBuy(state, today) {
   const buy = toBuyList(state);
   const plan = planNeeds(state, today);
   const items = [];
+  const soon = []; // still in stock but close to its date: "Might need soon", not "Need to buy"
   for (const item of state.items) {
     const active = activeBatches(state).filter((b) => b.itemId === item.id);
     const forTitles = [...new Set(buy.filter((e) => e.itemId === item.id).map((e) => e.recipeTitle))];
     let reason = null;
+    let low = false;
     if (active.length === 0) {
       const tracked = state.batches.some((b) => b.itemId === item.id);
       if (FRESH.has(item.group) || tracked) reason = 'out';
@@ -704,12 +709,15 @@ export function needToBuy(state, today) {
       // and not on the day you bought it (fresh chicken starts at 2 days; that's not a reason to buy more).
       const longest = Math.max(...active.map((b) => daysLeft(b.expiresOn, today)));
       const boughtToday = active.some((b) => b.boughtOn === today);
-      if (longest <= 2 && !boughtToday) reason = 'low';
+      low = longest <= 2 && !boughtToday;
     }
     const planned = plan.filter((p) => matches(p.ingredient, item)).flatMap((p) => p.uses);
     if (!reason && forTitles.length) reason = 'recipe';
     if (!reason && planned.length) reason = 'plan';
-    if (reason) items.push({ item, reason, forTitles, planned, left: active.length ? Math.max(...active.map((b) => daysLeft(b.expiresOn, today))) : null });
+    // Asked for (To buy, a planned meal) beats running low: it stays in Need to buy.
+    const left = active.length ? Math.max(...active.map((b) => daysLeft(b.expiresOn, today))) : null;
+    if (reason) items.push({ item, reason, forTitles, planned, left });
+    else if (low) soon.push({ item, reason: 'low', forTitles, planned, left });
   }
   // Planned meals that need something not on the usual list and not already in To buy.
   const extras = buy.filter((e) => !e.itemId);
@@ -723,7 +731,7 @@ export function needToBuy(state, today) {
       planned: p.uses,
       fromPlan: true,
     }));
-  return { items, extras, planExtras };
+  return { items, soon, extras, planExtras };
 }
 
 /* ---------- freezer ---------- */

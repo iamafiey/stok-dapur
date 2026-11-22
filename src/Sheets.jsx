@@ -639,6 +639,33 @@ export function RecipeFormSheet({ recipe, isNew, onSave, onDelete, onClose }) {
   );
 }
 
+/* ---------- + Add on the List: usual item or a one-off ---------- */
+
+export function AddChoiceSheet({ onUsual, onOnce, onClose }) {
+  const { t } = useLang();
+  return (
+    <Sheet title={t('add.title')} onClose={onClose}>
+      <h2 className="sheet-title">{t('add.title')}</h2>
+      <div className="choices">
+        <button className="choice" onClick={onUsual}>
+          <span className="choice-ico" aria-hidden="true"><Icon name="list" size={24} /></span>
+          <span>
+            <b>{t('add.usual')}</b>
+            <span className="small">{t('add.usualSub')}</span>
+          </span>
+        </button>
+        <button className="choice" onClick={onOnce}>
+          <span className="choice-ico" aria-hidden="true"><Icon name="plus" size={24} /></span>
+          <span>
+            <b>{t('add.once')}</b>
+            <span className="small">{t('add.onceSub')}</span>
+          </span>
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
 /* ---------- cooked it today ---------- */
 
 export function CookedSheet({ recipe, state, today, onLog, onClose }) {

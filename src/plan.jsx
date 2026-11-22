@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Icon, Sheet } from './ui.jsx';
+import { GoodMark, Icon, Sheet } from './ui.jsx';
 import { useLang } from './lang.jsx';
 import { Cover } from './Art.jsx';
 import { DOW } from './i18n.js';
@@ -21,13 +21,31 @@ export function useDayLabel(today) {
 }
 
 // The week as a row of day cards. Tap one to plan it.
+// Past days are pruned from the plan, so "has planned before" is remembered separately.
+const PLANNED_KEY = 'dapur-stok-has-planned';
+export function markPlanned() {
+  try {
+    localStorage.setItem(PLANNED_KEY, '1');
+  } catch {
+    /* the hint just shows again */
+  }
+}
+function hasPlanned(state) {
+  if (Object.values(state.plan || {}).some((l) => l.length)) return true;
+  try {
+    return localStorage.getItem(PLANNED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function WeekStrip({ state, today, onOpenDay }) {
   const { t, rv } = useLang();
   const day = useDayLabel(today);
   return (
     <section className="week" aria-label={t('plan.title')}>
       <h2 className="group-title">
-        {t('plan.title')} <small>{t('plan.sub')}</small>
+        {t('plan.title')} {!hasPlanned(state) && <small>{t('plan.sub')}</small>}
       </h2>
       <div className="week-row">
         {planDays(today).map((iso) => {
@@ -82,9 +100,7 @@ export function PlanDaySheet({ state, today, iso, onAdd, onRemove, onOpenRecipe,
               return (
                 <div key={r.id} className="card rc2">
                   <button className="rc2-main" onClick={() => onOpenRecipe(r.id)}>
-                    <span className="thumb-wrap">
-                      <Cover recipe={r} className="thumb" />
-                    </span>
+                    <Cover recipe={r} className="thumb" />
                     <span className="rc2-text">
                       <span className="t">{r.title}</span>
                       {(r.cookedOn || []).includes(iso) && <span className="s">{t('plan.done')}</span>}
@@ -110,19 +126,19 @@ export function PlanDaySheet({ state, today, iso, onAdd, onRemove, onOpenRecipe,
             const total = m.mainsHave.length + m.mainsMissing.length;
             const status =
               x.bucket === 'ready'
-                ? t('rc.haveAll', { n: total })
+                ? t('rc.allInStock')
                 : m.mainsHave.length
                   ? `${t('rc.haveSome', { have: m.mainsHave.length, n: total })} · ${t('rc.need', { list: m.mainsMissing.map(name).join(', ') })}`
                   : t('rc.needOnly', { list: m.mainsMissing.map(name).join(', ') });
             return (
               <div key={r.id} className={`card rc2 b-${x.bucket}`}>
                 <button className="rc2-main" onClick={() => onOpenRecipe(r.id)}>
-                  <span className="thumb-wrap">
-                    <Cover recipe={r} className="thumb" />
-                    <span className={`sdot ${r.status === 'good' ? 'good' : ''}`} role="img" aria-label={r.status === 'good' ? t('rc.dotGood') : t('rc.dotUntried')} />
-                  </span>
+                  <Cover recipe={r} className="thumb" />
                   <span className="rc2-text">
-                    <span className="t">{r.title}</span>
+                    <span className="t">
+                      {r.title}
+                      {r.status === 'good' && <GoodMark />}
+                    </span>
                     <span className="s">{status}</span>
                     {x.usesUrgent.length > 0 && <span className="why urgent">{t('plan.usesUrgent', { list: [...new Set(x.usesUrgent.map(name))].join(', ') })}</span>}
                     {x.overlap.length > 0 && (

@@ -451,7 +451,9 @@ test('need to buy: fresh items out or low, shelf items only once tracked', () =>
   assert.ok(!ids.includes('i-kicap'), 'untracked condiment stays off');
   s = addBatch(s, item(s, 'i-bayam'), { today: T }).state; // 3 days
   assert.ok(!needToBuy(s, T).items.some((x) => x.item.id === 'i-bayam'));
-  assert.equal(needToBuy(s, addDays(T, 2)).items.find((x) => x.item.id === 'i-bayam').reason, 'low');
+  const later = needToBuy(s, addDays(T, 2));
+  assert.ok(!later.items.some((x) => x.item.id === 'i-bayam'), 'still in stock: not Need to buy');
+  assert.equal(later.soon.find((x) => x.item.id === 'i-bayam').left, 1, 'but Might need soon');
   const k = addBatch(s, item(s, 'i-kicap'), { today: T, expiresOn: '2027-06-01' });
   s = closeBatch(k.state, k.batch.id, 'used', T);
   assert.equal(needToBuy(s, T).items.find((x) => x.item.id === 'i-kicap').reason, 'out');
@@ -515,9 +517,10 @@ test('need to buy: ticking chicken takes it off, a frozen pack keeps it off', ()
   assert.equal(needToBuy(s, T).items.find((x) => x.item.id === 'i-ayam').reason, 'out');
   s = addBatch(s, ch, { today: T, frozen: false }).state; // 2 days left
   assert.ok(!needToBuy(s, T).items.some((x) => x.item.id === 'i-ayam'), 'gone the day you buy it');
-  assert.equal(needToBuy(s, addDays(T, 1)).items.find((x) => x.item.id === 'i-ayam').reason, 'low', 'running out the next day');
+  assert.equal(needToBuy(s, addDays(T, 1)).soon.find((x) => x.item.id === 'i-ayam').reason, 'low', 'might need soon the next day');
   s = addBatch(s, ch, { today: T, frozen: true }).state;
-  assert.ok(!needToBuy(s, addDays(T, 1)).items.some((x) => x.item.id === 'i-ayam'), 'frozen pack covers it');
+  const n = needToBuy(s, addDays(T, 1));
+  assert.ok(!n.items.some((x) => x.item.id === 'i-ayam') && !n.soon.some((x) => x.item.id === 'i-ayam'), 'frozen pack covers it');
 });
 
 test('v3 saves move to v4 untouched; recipes may lack cover and minutes', () => {
@@ -582,4 +585,25 @@ test('cover function refuses non-http and local or private links without fetchin
   for (const u of ['', 'javascript:alert(1)', 'file:///etc/passwd', 'http://localhost/a', 'http://127.0.0.1/', 'http://192.168.1.1/', 'http://10.0.0.5/', 'http://[::1]/', 'http://intranet/']) {
     assert.equal((await call(u)).status, 400, u);
   }
+});
+
+test('running low but asked for (To buy or a planned meal) stays in Need to buy', () => {
+  let s = seedState();
+  s = addBatch(s, item(s, 'i-bayam'), { today: T }).state;
+  const day = addDays(T, 2);
+  assert.ok(needToBuy(s, day).soon.some((x) => x.item.id === 'i-bayam'));
+  const bayam = s.recipes.find((r) => r.id === 'r-bayam-telur').ingredients.find((i) => i.key === 'bayam');
+  s = addToBuy(s, bayam, s.recipes.find((r) => r.id === 'r-bayam-telur'), 'Bayam telur', day);
+  const n = needToBuy(s, day);
+  assert.equal(n.items.find((x) => x.item.id === 'i-bayam').reason, 'recipe');
+  assert.ok(!n.soon.some((x) => x.item.id === 'i-bayam'));
+});
+
+test('fallback cover: protein first, then veg, then fruit, then the rest', () => {
+  const r = (...names) => ({ ingredients: names.map((name) => ({ name, key: findFood(name) || null, kind: 'main' })) });
+  assert.equal(coverFood(r('Tomato', 'Siakap')).key, 'ikan', 'Siakap 3 Rasa shows the fish');
+  assert.equal(coverFood(r('Nanas', 'Timun')).key, 'timun');
+  assert.equal(coverFood(r('Beras', 'Nanas')).key, 'nanas');
+  assert.equal(coverFood(r('Mystery', 'Santan')).key, 'santan');
+  assert.equal(coverFood(r('Ayam', 'Udang')).key, 'ayam', 'same group: first listed wins');
 });

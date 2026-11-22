@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, LangToggle } from './ui.jsx';
 import { StokScreen, SenaraiScreen, ResipiScreen, KalendarScreen } from './Screens.jsx';
 import {
-  BatchSheet, CookedSheet, StackSheet, DateSheet, FrozenSheet, ItemSheet, OneOffSheet, RecipeFormSheet, RecipeSheet,
+  AddChoiceSheet, BatchSheet, CookedSheet, StackSheet, DateSheet, FrozenSheet, ItemSheet, OneOffSheet, RecipeFormSheet, RecipeSheet,
 } from './Sheets.jsx';
 import {
   addBatch, addOneOff, closeBatch, deleteItem, deleteRecipe, fmtDate, loadState, saveItem, saveRecipe,
@@ -13,7 +13,8 @@ import {
 import { cleanPhotos } from './photos.js';
 import { sampleBatches, seedState } from './seed.js';
 import { useLang } from './lang.jsx';
-import { PlanDaySheet, PlanPickSheet, useDayLabel } from './plan.jsx';
+import { PlanDaySheet, PlanPickSheet, markPlanned, useDayLabel } from './plan.jsx';
+import { recipeView } from './i18n.js';
 
 const TABS = [
   ['stok', 'nav.stock', 'stock'],
@@ -150,6 +151,8 @@ export default function App() {
             }}
           />
         );
+    } else if (top.t === 'addChoice') {
+      sheet = <AddChoiceSheet onClose={pop} onUsual={() => replaceTop({ t: 'item' })} onOnce={() => replaceTop({ t: 'oneOff' })} />;
     } else if (top.t === 'oneOff') {
       sheet = (
         <OneOffSheet
@@ -256,7 +259,10 @@ export default function App() {
           iso={top.iso}
           onClose={pop}
           onOpenRecipe={(id) => push({ t: 'recipe', id })}
-          onAdd={(raw) => commit(addToPlan(state, top.iso, raw.id), t('toast.planned', { name: rv(raw).title, day: day.long(top.iso) }))}
+          onAdd={(raw) => {
+            markPlanned();
+            commit(addToPlan(state, top.iso, raw.id), t('toast.planned', { name: rv(raw).title, day: day.long(top.iso) }));
+          }}
           onRemove={(raw) => commit(removeFromPlan(state, top.iso, raw.id), t('toast.unplanned', { name: rv(raw).title, day: day.long(top.iso) }))}
         />
       );
@@ -269,11 +275,11 @@ export default function App() {
             today={today}
             recipe={rv(raw)}
             onClose={pop}
-            onToggle={(iso, on) =>
-              on
-                ? commit(removeFromPlan(state, iso, raw.id), t('toast.unplanned', { name: rv(raw).title, day: day.long(iso) }))
-                : commit(addToPlan(state, iso, raw.id), t('toast.planned', { name: rv(raw).title, day: day.long(iso) }))
-            }
+            onToggle={(iso, on) => {
+              if (on) return commit(removeFromPlan(state, iso, raw.id), t('toast.unplanned', { name: rv(raw).title, day: day.long(iso) }));
+              markPlanned();
+              commit(addToPlan(state, iso, raw.id), t('toast.planned', { name: rv(raw).title, day: day.long(iso) }));
+            }}
           />
         );
     } else if (top.t === 'stack') {
@@ -314,7 +320,7 @@ export default function App() {
       };
       sheet = (
         <RecipeFormSheet
-          recipe={raw ? rv(raw) : blank}
+          recipe={raw ? recipeView(raw, lang) : blank /* as typed, not display-capitalised */}
           isNew={!raw}
           onClose={pop}
           onDelete={(id) => {
@@ -336,10 +342,15 @@ export default function App() {
   return (
     <div className="app">
       {/* New recipe sits in the empty space beside the language switch, so the title stays on one line. */}
-      <div className={`topbar ${tab === 'resipi' ? 'with-action' : ''}`}>
+      <div className={`topbar ${tab === 'resipi' || tab === 'senarai' ? 'with-action' : ''}`}>
         {tab === 'resipi' && (
           <button className="btn small-btn primary new-btn" onClick={() => push({ t: 'recipeForm' })}>
             <Icon name="plus" size={18} stroke={2.5} /> {t('rc.new')}
+          </button>
+        )}
+        {tab === 'senarai' && (
+          <button className="btn small-btn primary new-btn" aria-haspopup="dialog" onClick={() => push({ t: 'addChoice' })}>
+            <Icon name="plus" size={18} stroke={2.5} /> {t('list.add')}
           </button>
         )}
         <LangToggle />
@@ -354,6 +365,8 @@ export default function App() {
             onOpenDay={(iso) => push({ t: 'planDay', iso })}
             onOpenRecipe={(id) => push({ t: 'recipe', id })}
             onAddToBuy={onAddToBuy}
+            onUsed={(b) => commit(closeBatch(state, b.id, 'used', today), t('toast.used', { name: name(b) }))}
+            onBinned={(b) => commit(closeBatch(state, b.id, 'binned', today), t('toast.binned', { name: name(b) }))}
             goSenarai={() => { setTab('senarai'); window.scrollTo(0, 0); }}
             goResipi={() => { setTab('resipi'); window.scrollTo(0, 0); }}
             onFillSample={() => setState((s) => ({ ...s, batches: [...s.batches, ...sampleBatches(today, lang)] }))}
@@ -366,8 +379,6 @@ export default function App() {
             today={today}
             onTick={onTick}
             onEditItem={(id) => push({ t: 'item', id })}
-            onNewItem={() => push({ t: 'item' })}
-            onOneOff={() => push({ t: 'oneOff' })}
             onBuyOneOff={(e) => push({ t: 'oneOff', prefill: { name: name(e), note: t('buy.note', { titles: e.recipeTitle }) } })}
             onBuyPlanned={(e, labels) => push({ t: 'oneOff', prefill: { name: name(e), note: t('buy.note', { titles: labels.join(', ') }) } })}
             onRemoveBuy={(e) => commit(removeToBuy(state, e.id), t('toast.buyRemoved', { name: name(e) }))}

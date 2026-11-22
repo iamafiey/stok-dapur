@@ -65,6 +65,9 @@ Key behaviours worth knowing:
 - Cream background `#f3eee4`, cards `#fbf8f2`, forest green `#1f5a3a` (bold rounded display type), orange `#f26b2a` (Use first card with striped edge), yellow `#f6dd4b` blobs, peach `#ffd9bf`.
 - For orange **text** or white-on-orange use `--orange-ink` `#b8460f` (passes 4.5:1). Bright orange is for fills and borders only.
 - Pills and rounded cards (radius 18–28px), 1.5–2px green borders, dashed borders mean "empty / not yet".
+- Type scale (CSS variables in `styles.css`, use them, don't hard-code sizes): screen titles Bricolage 34/650; section headings Bricolage 21/600; card titles DM Sans 16/500, 2 lines max; body 16/400, line-height 1.5; meta 14/400–500 in sage; buttons 16/600. The only loud type is the Use first title (40/750).
+- Colour roles: green is structure (text, icons, primary buttons, selected). Bright orange only means "act now" (Use first, Need to buy, urgent chips). No orange on anything calm.
+- Light surfaces: list rows have a subtle fill, no border. Grid items (stock tiles, recipe tiles) have no box: picture on a tinted rounded square, text underneath. Sections are split by a thin `--line` divider with 32px between them. The bottom bar is cream with a soft sage pill behind the active tab's icon.
 - Copy voice: short, plain, calm, no exclamation marks. Errors say what happened and that nothing was lost. Example: "Can't save yet: name is empty. Nothing was lost."
 
 ## Next up

@@ -142,10 +142,10 @@ export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecip
               </div>
             </section>
           ) : (
-            <div className="card" style={{ marginTop: 22 }}>
+            <p className="calm-line">
               <b>{t('stock.none.title')}</b>
-              <p className="small" style={{ margin: '4px 0 0' }}>{t('stock.none.sub')}</p>
-            </div>
+              <span className="small">{t('stock.none.sub')}</span>
+            </p>
           )}
 
           {todays.length > 0 && (
@@ -161,17 +161,17 @@ export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecip
 
           {cook.length > 0 && (
             <>
-              <h2 className="h2">{t('stock.cook')}</h2>
+              <div className="h2-row">
+                <h2 className="h2">{t('stock.cook')}</h2>
+                {cookAll.length > cook.length && (
+                  <button className="see-all" onClick={goResipi}>{t('stock.cook.all', { n: cookAll.length })}</button>
+                )}
+              </div>
               <div className="list">
                 {cook.map(({ recipe: raw }) => (
                   <RecipeCard key={raw.id} row={{ recipe: raw, match: recipeMatch(raw, state), bucket: 'ready' }} state={state} today={today} onOpen={onOpenRecipe} onAddToBuy={onAddToBuy} />
                 ))}
               </div>
-              {cookAll.length > cook.length && (
-                <p style={{ margin: '10px 0 0' }}>
-                  <button className="link-btn" onClick={goResipi}>{t('stock.cook.all', { n: cookAll.length })}</button>
-                </p>
-              )}
             </>
           )}
 

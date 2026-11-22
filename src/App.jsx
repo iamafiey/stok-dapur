@@ -433,7 +433,9 @@ export default function App() {
               window.scrollTo(0, 0); // each tab opens at its top
             }}
           >
-            <Icon name={icon} size={24} />
+            <span className="tab-ico">
+              <Icon name={tab === id ? `${icon}On` : icon} size={24} stroke={tab === id ? 2.4 : 1.6} />
+            </span>
             {t(key)}
           </button>
         ))}

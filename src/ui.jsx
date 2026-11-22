@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  IconCalendar, IconCamera, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
+  IconCalendar, IconCalendarFilled, IconChefHatFilled, IconListCheckFilled, IconCamera, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
   IconFridge, IconLayoutGrid, IconLeaf, IconTrash, IconLink, IconList, IconListCheck, IconPencil, IconAdjustmentsHorizontal, IconPlus, IconSearch, IconSnowflake, IconX,
 } from '@tabler/icons-react';
 import { LANGS } from './i18n.js';
@@ -23,6 +23,11 @@ const ICONS = {
   list: IconListCheck,
   book: IconChefHat,
   cal: IconCalendar,
+  // active tab icons; Tabler has no filled fridge, so Stock gets a heavier line instead
+  stockOn: IconFridge,
+  listOn: IconListCheckFilled,
+  bookOn: IconChefHatFilled,
+  calOn: IconCalendarFilled,
   link: IconExternalLink,
   chain: IconLink,
   camera: IconCamera,

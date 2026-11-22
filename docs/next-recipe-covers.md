@@ -1,4 +1,6 @@
-# Next feature: recipe cover photos (agreed, not built yet)
+# Recipe cover photos (built and deployed 2026-11-22)
+
+Shipped as below, except: TikTok link photos don't work (TikTok oEmbed returns no thumbnail; Afi chose the upload fallback), no automatic link fetch after saving (button only, her choice), and the recipe sheet shows the cover just below the title rather than above it.
 
 Afi approved this plan. Build it, then show her before and after screenshots.
 

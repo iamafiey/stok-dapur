@@ -39,13 +39,16 @@ Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home
 - `src/Screens.jsx`: Stock, Usual List, Recipes, Calendar screens.
 - `src/Sheets.jsx`: bottom sheets (date, frozen, one-off, item, batch, recipe, recipe form, cooked, stack).
 - `src/plan.jsx`: weekly plan strip and sheets. `src/DateField.jsx`: slide-up calendar date picker.
-- `src/Art.jsx`: `FoodTile` (sticker picture, or Tabler fallback), `Blob`. `src/ui.jsx`: `Icon`, `Sheet`, `LangToggle`, `InstallHint`.
+- `src/Art.jsx`: `FoodTile` (sticker picture, or Tabler fallback), `Cover` (recipe photo, else main's sticker on its category tint, else chef hat), `Blob`. `src/ui.jsx`: `Icon`, `Sheet`, `LangToggle`, `InstallHint`.
+- `src/photos.js`: recipe photos in IndexedDB (`putPhoto`, `photoUrl`, `shrink` to 640px WebP/JPEG, `fetchCover`). `cleanPhotos` runs on app open and drops photos no recipe uses, so Undo still works after a delete.
+- `functions/api/cover.js`: Pages Function `GET /api/cover?url=` returns a link's cover image (YouTube oEmbed, blog `og:image`). Stateless; http(s) only, blocks local/private hosts, 5s timeout, size caps. Not served by `npm run dev`; test with `npx wrangler pages dev dist`. TikTok oEmbed gives no thumbnail and Instagram/Facebook need a token, so those fall back to adding a photo.
 
-## Data model (localStorage `dapur-stok-v1`, state `v: 3`)
+## Data model (localStorage `dapur-stok-v1`, state `v: 4`)
 
 - `items`: usual list `{ id, key, name, group, hasExpiry, shelfDays, frozenDays }`
 - `batches`: things in stock `{ id, itemId|null, key, name, group, boughtOn, expiresOn, frozen, note, status: have|used|binned|auto, closedOn }`
-- `recipes`: `{ id, title, link, status: untried|good, note, ingredients: [{ name, key, kind: main|basic }], steps, cookedOn: [dates], edited }`
+- `recipes`: `{ id, title, link, status: untried|good, note, ingredients: [{ name, key, kind: main|basic }], steps, cookedOn: [dates], edited, cover: photoId|null, minutes: number|null }`
+- Photos themselves live in IndexedDB `dapur-stok-photos`, never in localStorage. The grid/list choice is in localStorage `dapur-stok-recipe-view`.
 - `toBuy`: `[{ id, name, key, itemId|null, group, recipeId, recipeTitle, addedOn }]`
 - `plan`: `{ 'YYYY-MM-DD': [recipeId] }`, a rolling 7 days; past days are pruned in `sweep`.
 - Dates are local `YYYY-MM-DD` strings. Changing the shape means bumping `v` and adding a step to `migrate()`, with a test.
@@ -66,4 +69,4 @@ Key behaviours worth knowing:
 
 ## Next up
 
-See `docs/next-recipe-covers.md`: recipe cover photos, grid cards, cook time, grid/list toggle. Already agreed with Afi.
+Nothing agreed yet. Recipe covers, grid cards, cook time and the grid/list toggle shipped on 2026-11-22 (spec: `docs/next-recipe-covers.md`).

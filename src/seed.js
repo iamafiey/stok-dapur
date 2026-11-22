@@ -58,7 +58,7 @@ export const SEED_RECIPES = RECIPE_BASE.map((r) => ({
 
 export function seedState() {
   return {
-    v: 3,
+    v: 4,
     items: SEED_ITEMS.map((i) => ({ ...i })),
     batches: [],
     recipes: SEED_RECIPES.map((r) => ({

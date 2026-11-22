@@ -8,6 +8,7 @@ import {
   libraryView, recipeMatchesQuery, guessKind, findFood, addToBuy, settleToBuy, isOnToBuy, toBuyList,
   logCooked, batchesForMains, oneShort, mainKeys, cookedLabel, needToBuy, freezeBatch, canFreeze,
   planDays, weekdayIndex, planFor, addToPlan, removeFromPlan, prunePlan, planSuggestions, planNeeds,
+  coverFood, sourceLine, cleanMinutes, setRecipeCover,
 } from '../src/logic.js';
 import { STR, FOODS, SEED_TEXT, keyFromName, foodName, recipeView, makeT } from '../src/i18n.js';
 import { seedState, sampleBatches } from '../src/seed.js';
@@ -316,7 +317,7 @@ test('old saves without keys are upgraded', () => {
     recipes: [{ id: 'r1', title: 'X', link: '', status: 'untried', note: '', ingredients: [{ name: 'Ayam', kind: 'main' }], steps: [] }],
   };
   const up = migrate(old);
-  assert.equal(up.v, 3);
+  assert.equal(up.v, 4);
   assert.equal(up.items[0].key, 'ayam');
   assert.equal(up.batches[0].key, 'ayam');
   assert.equal(up.recipes[0].ingredients[0].key, 'ayam');
@@ -517,4 +518,68 @@ test('need to buy: ticking chicken takes it off, a frozen pack keeps it off', ()
   assert.equal(needToBuy(s, addDays(T, 1)).items.find((x) => x.item.id === 'i-ayam').reason, 'low', 'running out the next day');
   s = addBatch(s, ch, { today: T, frozen: true }).state;
   assert.ok(!needToBuy(s, addDays(T, 1)).items.some((x) => x.item.id === 'i-ayam'), 'frozen pack covers it');
+});
+
+test('v3 saves move to v4 untouched; recipes may lack cover and minutes', () => {
+  const v3 = { ...seedState(), v: 3 };
+  const up = migrate(v3);
+  assert.equal(up.v, 4);
+  assert.deepEqual(up.recipes, v3.recipes);
+  assert.equal(seedState().v, 4);
+});
+
+test('cover fallback: first main with a known food, else null', () => {
+  const r = (ingredients) => ({ ingredients });
+  assert.deepEqual(coverFood(r([{ name: 'Garam', key: 'garam', kind: 'basic' }, { name: 'Ikan', key: 'ikan', kind: 'main' }])), { key: 'ikan', name: 'Ikan', group: 'protein' });
+  assert.equal(coverFood(r([{ name: 'Mystery', key: null, kind: 'main' }, { name: 'Bayam', key: 'bayam', kind: 'main' }])).key, 'bayam');
+  assert.deepEqual(coverFood(r([{ name: 'Mystery', key: null, kind: 'main' }])), { key: null, name: 'Mystery', group: 'lain' });
+  assert.equal(coverFood(r([{ name: 'Garam', key: 'garam', kind: 'basic' }])), null);
+  assert.equal(coverFood(r([])), null);
+});
+
+test('source line: host, or the TikTok @handle', () => {
+  assert.equal(sourceLine('https://www.tiktok.com/@kakmah.masak/video/7312'), '@kakmah.masak');
+  assert.equal(sourceLine('https://vt.tiktok.com/ZS123/'), 'tiktok.com');
+  assert.equal(sourceLine('https://www.youtube.com/watch?v=abc'), 'youtube.com');
+  assert.equal(sourceLine('https://resepi.my/ayam'), 'resepi.my');
+  assert.equal(sourceLine(''), '');
+  assert.equal(sourceLine('javascript:alert(1)'), '');
+});
+
+test('cook time: whole minutes from 1 to 600, blank is none, junk is an error', () => {
+  assert.equal(cleanMinutes(''), null);
+  assert.equal(cleanMinutes(' 30 '), 30);
+  assert.equal(cleanMinutes(45), 45);
+  assert.equal(cleanMinutes('0'), undefined);
+  assert.equal(cleanMinutes('abc'), undefined);
+  assert.equal(cleanMinutes('12.5'), undefined);
+  assert.equal(cleanMinutes('601'), undefined);
+});
+
+test('saving keeps cover and minutes; quick filter is 30 min or less', () => {
+  let s = seedState();
+  s = saveRecipe(s, { id: 'q', title: 'Quick', cover: 'p1', minutes: '20', ingredients: [{ name: 'ikan', kind: 'main' }], steps: [] }).state;
+  s = saveRecipe(s, { id: 'slow', title: 'Slow', minutes: 90, ingredients: [{ name: 'ikan', kind: 'main' }], steps: [] }).state;
+  const q = s.recipes.find((r) => r.id === 'q');
+  assert.equal(q.cover, 'p1');
+  assert.equal(q.minutes, 20);
+  const ids = Object.values(libraryView(s, { quick: true }).groups).flat().map((x) => x.recipe.id);
+  assert.deepEqual(ids, ['q']);
+});
+
+test('setting a cover does not mark a starter recipe as edited', () => {
+  const s = seedState();
+  const id = s.recipes[0].id;
+  const next = setRecipeCover(s, id, 'p9');
+  assert.equal(next.recipes[0].cover, 'p9');
+  assert.ok(!next.recipes[0].edited);
+  assert.equal(setRecipeCover(next, id, null).recipes[0].cover, null);
+});
+
+test('cover function refuses non-http and local or private links without fetching', async () => {
+  const { onRequestGet } = await import('../functions/api/cover.js');
+  const call = (u) => onRequestGet({ request: new Request(`https://x.test/api/cover?url=${encodeURIComponent(u)}`) });
+  for (const u of ['', 'javascript:alert(1)', 'file:///etc/passwd', 'http://localhost/a', 'http://127.0.0.1/', 'http://192.168.1.1/', 'http://10.0.0.5/', 'http://[::1]/', 'http://intranet/']) {
+    assert.equal((await call(u)).status, 400, u);
+  }
 });

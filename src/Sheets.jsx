@@ -1,15 +1,78 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Sheet, Icon } from './ui.jsx';
-import { FoodTile } from './Art.jsx';
+import { Cover, FoodTile } from './Art.jsx';
+import { fetchCover, putPhoto, shrink } from './photos.js';
 import { DateField } from './DateField.jsx';
 import { GROUP_ORDER } from './i18n.js';
 import { useLang } from './lang.jsx';
 import {
   addMonths, batchesForMains, cookedLabel, daysLeft, fmtDate, fmtDateYear, guessKind, isOnToBuy, leftLabel, leftTone,
-  recipesForItem, guessFood, canFreeze, safeLink, inStock, uid,
+  recipesForItem, guessFood, canFreeze, safeLink, inStock, uid, cleanMinutes,
 } from './logic.js';
 
 /* ---------- small pieces ---------- */
+
+// Add / change / remove a recipe photo, from the phone or from the recipe link.
+// The photo is shrunk and stored first; onChange gets its id (or null to remove).
+function CoverPicker({ cover, link, onChange }) {
+  const { t } = useLang();
+  const input = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const href = safeLink(link);
+  const save = async (getBlob, failKey) => {
+    setBusy(true);
+    setMsg('');
+    try {
+      let blob;
+      try {
+        blob = await shrink(await getBlob());
+      } catch {
+        setMsg(t(failKey));
+        return;
+      }
+      try {
+        onChange(await putPhoto(blob));
+      } catch {
+        setMsg(t('cover.saveFail'));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="cover-pick">
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files[0];
+          e.target.value = '';
+          if (file) save(async () => file, 'cover.fileFail');
+        }}
+      />
+      <div className="cover-btns">
+        <button type="button" className="btn small-btn" disabled={busy} onClick={() => input.current.click()}>
+          <Icon name="camera" size={18} /> {cover ? t('cover.change') : t('cover.add')}
+        </button>
+        {href && (
+          <button type="button" className="btn small-btn" disabled={busy} onClick={() => save(() => fetchCover(href), 'cover.linkFail')}>
+            <Icon name="chain" size={18} /> {t('cover.fromLink')}
+          </button>
+        )}
+        {cover && !busy && (
+          <button type="button" className="link-btn" onClick={() => onChange(null)}>
+            {t('cover.remove')}
+          </button>
+        )}
+      </div>
+      <p className="hint" role="status">{busy ? t('cover.getting') : ''}</p>
+      {msg && <p className="err" role="alert">{msg}</p>}
+    </div>
+  );
+}
 
 export function RecipeLine({ entry, onOpen }) {
   const { t, name, rv } = useLang();
@@ -298,7 +361,7 @@ export function BatchSheet({ state, batch, today, onNote, onUsed, onBinned, onFr
 
 /* ---------- one recipe ---------- */
 
-export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, onDelete, onClose, onAddToBuy, onCooked, onPlan, plannedLabel }) {
+export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, onDelete, onClose, onAddToBuy, onCooked, onPlan, onCover, plannedLabel }) {
   const { t, name, lang } = useLang();
   const cooked = recipe.cookedOn || [];
   const [note, setNote] = useState(recipe.note || '');
@@ -329,6 +392,7 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
           {good ? t('recipe.good') : t('recipe.untried')}
           <Icon name={statusOpen ? 'up' : 'down'} size={14} stroke={2.5} />
         </button>
+        {recipe.minutes ? <span className="chip">{t('rc.min', { n: recipe.minutes })}</span> : null}
       </div>
       {statusOpen && (
         <div className="status-pop">
@@ -343,6 +407,8 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
           </button>
         </div>
       )}
+      <Cover recipe={recipe} className="sheet-cover" />
+      <CoverPicker cover={recipe.cover} link={recipe.link} onChange={(id) => onCover(recipe.id, id)} />
       {cooked.length > 0 && (
         <p className="small" style={{ margin: '8px 0 0' }}>
           {t('rs.timesCooked', { n: cooked.length })} {t('rs.lastCooked', { when: cookedLabel(cooked[cooked.length - 1], today, lang) })}
@@ -466,6 +532,8 @@ export function RecipeFormSheet({ recipe, isNew, onSave, onDelete, onClose }) {
   // What you set by tapping wins; anything else is guessed from the 109 known foods.
   const [kinds, setKinds] = useState(() => Object.fromEntries(recipe.ingredients.map((i) => [keyOf(name(i)), i.kind])));
   const [steps, setSteps] = useState(recipe.steps.join('\n'));
+  const [cover, setCover] = useState(recipe.cover || null);
+  const [minutes, setMinutes] = useState(recipe.minutes ? String(recipe.minutes) : '');
   const [error, setError] = useState('');
 
   const parsed = ingredientLines(ings).map((n) => ({ name: n, kind: kinds[keyOf(n)] || guessKind(n) }));
@@ -485,7 +553,12 @@ export function RecipeFormSheet({ recipe, isNew, onSave, onDelete, onClose }) {
         return;
       }
     }
-    onSave({ ...recipe, id: recipe.id || uid(), title: title.trim(), link: cleanLink, ingredients: parsed, steps: lines(steps) });
+    const mins = cleanMinutes(minutes);
+    if (mins === undefined) {
+      setError(t('rf.errMinutes'));
+      return;
+    }
+    onSave({ ...recipe, id: recipe.id || uid(), title: title.trim(), link: cleanLink, cover, minutes: mins, ingredients: parsed, steps: lines(steps) });
   };
 
   const heading = isNew ? t('rf.new') : t('rf.edit');
@@ -500,6 +573,27 @@ export function RecipeFormSheet({ recipe, isNew, onSave, onDelete, onClose }) {
       <label className="field">
         {t('rf.link')} <span className="opt">{t('rf.linkOpt')}</span>
         <input className="input" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://..." />
+      </label>
+      <div className="field">
+        <span>
+          {t('cover.label')} <span className="opt">{t('other.opt')}</span>
+        </span>
+        {cover && <Cover recipe={{ ...recipe, cover }} className="form-cover" />}
+        <CoverPicker cover={cover} link={link} onChange={setCover} />
+      </div>
+      <label className="field">
+        {t('rf.minutes')} <span className="opt">{t('other.opt')}</span>
+        <input
+          className="input"
+          type="number"
+          inputMode="numeric"
+          min="1"
+          max="600"
+          step="1"
+          value={minutes}
+          onChange={(e) => setMinutes(e.target.value)}
+          placeholder={t('rf.minutesPh')}
+        />
       </label>
       <label className="field">
         {t('rf.ings')} <span className="opt">{t('other.opt')}</span>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon, Sheet } from './ui.jsx';
 import { useLang } from './lang.jsx';
+import { Cover } from './Art.jsx';
 import { DOW } from './i18n.js';
 import { addDays, fmtDate, planDays, planFor, planSuggestions, weekdayIndex } from './logic.js';
 
@@ -41,6 +42,7 @@ export function WeekStrip({ state, today, onOpenDay }) {
             >
               <span className="wd">{day.short(iso)}</span>
               <span className="wn">{Number(iso.slice(8))}</span>
+              {list.length > 0 && <Cover recipe={list[0]} className="wthumb" />}
               {list.length ? (
                 <span className="wt">
                   {cooked && <Icon name="check" size={13} stroke={3} />} {list[0].title}
@@ -80,6 +82,9 @@ export function PlanDaySheet({ state, today, iso, onAdd, onRemove, onOpenRecipe,
               return (
                 <div key={r.id} className="card rc2">
                   <button className="rc2-main" onClick={() => onOpenRecipe(r.id)}>
+                    <span className="thumb-wrap">
+                      <Cover recipe={r} className="thumb" />
+                    </span>
                     <span className="rc2-text">
                       <span className="t">{r.title}</span>
                       {(r.cookedOn || []).includes(iso) && <span className="s">{t('plan.done')}</span>}
@@ -112,7 +117,10 @@ export function PlanDaySheet({ state, today, iso, onAdd, onRemove, onOpenRecipe,
             return (
               <div key={r.id} className={`card rc2 b-${x.bucket}`}>
                 <button className="rc2-main" onClick={() => onOpenRecipe(r.id)}>
-                  <span className={`sdot ${r.status === 'good' ? 'good' : ''}`} role="img" aria-label={r.status === 'good' ? t('rc.dotGood') : t('rc.dotUntried')} />
+                  <span className="thumb-wrap">
+                    <Cover recipe={r} className="thumb" />
+                    <span className={`sdot ${r.status === 'good' ? 'good' : ''}`} role="img" aria-label={r.status === 'good' ? t('rc.dotGood') : t('rc.dotUntried')} />
+                  </span>
                   <span className="rc2-text">
                     <span className="t">{r.title}</span>
                     <span className="s">{status}</span>

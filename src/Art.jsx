@@ -2,9 +2,11 @@
 // Icons come from Tabler Icons (https://tabler.io/icons, MIT licence).
 // Food icons sit in a soft tile coloured by group. Tabler has no broccoli or chicken,
 // so brokoli uses the tree (closest shape) and ayam uses the meat drumstick.
-import { findFood } from './logic.js';
+import { useEffect, useState } from 'react';
+import { coverFood, findFood } from './logic.js';
+import { cachedPhotoUrl, photoUrl } from './photos.js';
 import {
-  IconApple, IconBasket, IconBottle, IconBread, IconMilk, IconCarrot, IconDroplet, IconEgg, IconFish, IconFridge,
+  IconApple, IconBasket, IconBottle, IconBread, IconChefHat, IconMilk, IconCarrot, IconDroplet, IconEgg, IconFish, IconFridge,
   IconLeaf, IconMeat, IconPepper, IconSalt, IconTree,
 } from '@tabler/icons-react';
 
@@ -80,5 +82,34 @@ export function Blob({ className = '' }) {
     <svg viewBox="0 0 40 40" className={className} aria-hidden="true" focusable="false">
       <path d="M20 .8c10.8 0 19.4 7.8 19.2 19.6C39 31.4 30.6 39.2 19.6 39.2 8.8 39.2.6 31.2.8 19.6 1 8.6 9.2.8 20 .8z" fill="#F6DD4B" />
     </svg>
+  );
+}
+
+// A recipe's cover: her photo, else the main ingredient's sticker on its category tint, else a chef hat.
+// Always decorative: the title sits next to it.
+export function Cover({ recipe, className = '' }) {
+  const [url, setUrl] = useState(() => cachedPhotoUrl(recipe.cover));
+  useEffect(() => {
+    let live = true;
+    if (!recipe.cover) setUrl(null);
+    else photoUrl(recipe.cover).then((u) => live && setUrl(u), () => live && setUrl(null));
+    return () => {
+      live = false;
+    };
+  }, [recipe.cover]);
+  if (url) {
+    return (
+      <span className={`cover photo ${className}`} aria-hidden="true">
+        <img src={url} alt="" decoding="async" />
+      </span>
+    );
+  }
+  const food = coverFood(recipe);
+  const src = food && imageFor(food);
+  const Fallback = food ? iconFor(food) : IconChefHat;
+  return (
+    <span className={`cover g-${food ? food.group : 'none'} ${className}`} aria-hidden="true">
+      {src ? <img className="sticker" src={src} alt="" loading="lazy" decoding="async" /> : <Fallback stroke={1.6} />}
+    </span>
   );
 }

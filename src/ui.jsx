@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  IconCalendar, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
-  IconFridge, IconListCheck, IconPencil, IconAdjustmentsHorizontal, IconPlus, IconSearch, IconSnowflake, IconX,
+  IconCalendar, IconCamera, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
+  IconFridge, IconLayoutGrid, IconLink, IconList, IconListCheck, IconPencil, IconAdjustmentsHorizontal, IconPlus, IconSearch, IconSnowflake, IconX,
 } from '@tabler/icons-react';
 import { LANGS } from './i18n.js';
 import { useLang } from './lang.jsx';
@@ -24,6 +24,10 @@ const ICONS = {
   book: IconChefHat,
   cal: IconCalendar,
   link: IconExternalLink,
+  chain: IconLink,
+  camera: IconCamera,
+  grid: IconLayoutGrid,
+  rows: IconList,
 };
 
 export function Icon({ name, size = 24, stroke = 2 }) {

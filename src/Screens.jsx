@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, InstallHint, Sheet } from './ui.jsx';
 import { WeekStrip, useDayLabel } from './plan.jsx';
-import { FoodTile, FridgeTile, Blob } from './Art.jsx';
+import { Cover, FoodTile, FridgeTile, Blob } from './Art.jsx';
 import { useLang } from './lang.jsx';
 import { DOW, GROUP_ORDER } from './i18n.js';
 import {
   activeBatches, agoLabel, BUCKETS, cookableNow, cookedLabel, countInStock, dayMap, daysLeft, fmtDate, fmtMonthYear,
-  isOnToBuy, lastCooked, needToBuy, planFor, recipeBucket, leftLabel, leftTone, libraryView, mainKeys, monthGrid, oneShort, recipeMatch, toBuyList,
+  isOnToBuy, lastCooked, sourceLine, needToBuy, planFor, recipeBucket, leftLabel, leftTone, libraryView, mainKeys, monthGrid, oneShort, recipeMatch, toBuyList,
   useFirst, wasteSummary,
 } from './logic.js';
 
@@ -394,7 +394,10 @@ export function RecipeCard({ row, state, today, onOpen, onAddToBuy }) {
   return (
     <div className={`card rc2 b-${row.bucket}`}>
       <button className="rc2-main" onClick={() => onOpen(r.id)}>
-        <span className={`sdot ${good ? 'good' : ''}`} role="img" aria-label={good ? t('rc.dotGood') : t('rc.dotUntried')} />
+        <span className="thumb-wrap">
+          <Cover recipe={r} className="thumb" />
+          <span className={`sdot ${good ? 'good' : ''}`} role="img" aria-label={good ? t('rc.dotGood') : t('rc.dotUntried')} />
+        </span>
         <span className="rc2-text">
           <span className="t">{r.title}</span>
           <span className="s">{parts.join(' · ')}</span>
@@ -415,19 +418,80 @@ export function RecipeCard({ row, state, today, onOpen, onAddToBuy }) {
   );
 }
 
+// Grid card: cover with time, status and what's needed on it; title and source below.
+function RecipeTile({ row, state, onOpen, onAddToBuy }) {
+  const { t, name, rv } = useLang();
+  const r = rv(row.recipe);
+  const m = row.match;
+  const good = r.status === 'good';
+  const badge =
+    row.bucket === 'ready' ? t('rc.ready') : row.bucket === 'details' ? t('rc.g.details') : t('rc.needOnly', { list: mainsLine(m.mainsMissing, name, t, 1) });
+  const src = sourceLine(r.link);
+  const missing = row.bucket === 'missing1' ? m.mainsMissing[0] : null;
+  const onList = missing && isOnToBuy(state, missing, r.id);
+  return (
+    <div className={`rtile b-${row.bucket}`}>
+      <button className="rtile-main" onClick={() => onOpen(r.id)}>
+        <span className="rtile-cover">
+          <Cover recipe={r} />
+          {r.minutes ? <span className="cpill time">{t('rc.min', { n: r.minutes })}</span> : null}
+          <span className={`sdot ${good ? 'good' : ''}`} role="img" aria-label={good ? t('rc.dotGood') : t('rc.dotUntried')} />
+          <span className={`cpill badge ${row.bucket === 'ready' ? 'ready' : ''}`}>{badge}</span>
+        </span>
+        <span className="t">{r.title}</span>
+        {src && <span className="s">{src}</span>}
+      </button>
+      {missing && (
+        <button
+          className={`buy-btn ${onList ? 'on' : ''}`}
+          disabled={onList}
+          aria-label={onList ? t('buy.on', { name: name(missing) }) : t('buy.add', { name: name(missing) })}
+          onClick={() => onAddToBuy(missing, row.recipe)}
+        >
+          <Icon name={onList ? 'check' : 'plus'} size={16} stroke={2.5} />
+          {onList ? t('buy.onShort') : t('buy.addShort')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const VIEW_KEY = 'dapur-stok-recipe-view';
+function useRecipeView() {
+  const [view, setView] = useState(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
+    } catch {
+      return 'grid';
+    }
+  });
+  const pick = (v) => {
+    setView(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* the choice just won't be remembered */
+    }
+  };
+  return [view, pick];
+}
+
 export function ResipiScreen({ state, today, onOpen, onNew, onAddToBuy, onOpenDay }) {
   const { t, name } = useLang();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(null);
   const [mains, setMains] = useState([]);
+  const [quick, setQuick] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [view, setView] = useRecipeView();
   const chips = mainKeys(state, 16);
-  const { groups, total } = libraryView(state, { query, status, mains });
-  const active = (status ? 1 : 0) + mains.length;
+  const { groups, total } = libraryView(state, { query, status, mains, quick });
+  const active = (status ? 1 : 0) + mains.length + (quick ? 1 : 0);
   const clearAll = () => {
     setQuery('');
     setStatus(null);
     setMains([]);
+    setQuick(false);
   };
   const chipName = (id) => {
     const c = chips.find((x) => x.id === id);
@@ -442,6 +506,7 @@ export function ResipiScreen({ state, today, onOpen, onNew, onAddToBuy, onOpenDa
 
       {state.recipes.length > 0 && (
         <>
+          <div className="search-row">
           <div className="search">
             <Icon name="search" size={20} />
             <input
@@ -467,8 +532,21 @@ export function ResipiScreen({ state, today, onOpen, onNew, onAddToBuy, onOpenDa
               {active > 0 && <span className="badge">{active}</span>}
             </button>
           </div>
+          <div className="view-toggle" role="group" aria-label={t('rc.viewAria')}>
+            {[['grid', 'grid', 'rc.grid'], ['list', 'rows', 'rc.listView']].map(([v, icon, key]) => (
+              <button key={v} aria-pressed={view === v} aria-label={t(key)} onClick={() => setView(v)}>
+                <Icon name={icon} size={20} />
+              </button>
+            ))}
+          </div>
+          </div>
           {active > 0 && (
             <div className="active-chips">
+              {quick && (
+                <button className="achip" aria-label={t('rc.removeFilter', { name: t('rc.fQuick') })} onClick={() => setQuick(false)}>
+                  {t('rc.fQuick')} <Icon name="x" size={14} stroke={2.5} />
+                </button>
+              )}
               {status && (
                 <button className="achip" aria-label={t('rc.removeFilter', { name: status === 'good' ? t('rc.fGood') : t('rc.fUntried') })} onClick={() => setStatus(null)}>
                   {status === 'good' ? t('rc.fGood') : t('rc.fUntried')} <Icon name="x" size={14} stroke={2.5} />
@@ -504,11 +582,19 @@ export function ResipiScreen({ state, today, onOpen, onNew, onAddToBuy, onOpenDa
                 {t(`rc.g.${b}`)} <small>{groups[b].length}</small>
               </h2>
               {b === 'details' && <p className="small" style={{ margin: '-4px 0 8px' }}>{t('rc.g.details.sub')}</p>}
-              <div className="list">
-                {groups[b].map((row) => (
-                  <RecipeCard key={row.recipe.id} row={row} state={state} today={today} onOpen={onOpen} onAddToBuy={onAddToBuy} />
-                ))}
-              </div>
+              {view === 'grid' ? (
+                <div className="rgrid">
+                  {groups[b].map((row) => (
+                    <RecipeTile key={row.recipe.id} row={row} state={state} onOpen={onOpen} onAddToBuy={onAddToBuy} />
+                  ))}
+                </div>
+              ) : (
+                <div className="list">
+                  {groups[b].map((row) => (
+                    <RecipeCard key={row.recipe.id} row={row} state={state} today={today} onOpen={onOpen} onAddToBuy={onAddToBuy} />
+                  ))}
+                </div>
+              )}
             </section>
           ))}
         </>
@@ -520,9 +606,11 @@ export function ResipiScreen({ state, today, onOpen, onNew, onAddToBuy, onOpenDa
           chips={chips}
           status={status}
           mains={mains}
-          onApply={(st, mn) => {
+          quick={quick}
+          onApply={(st, mn, qk) => {
             setStatus(st);
             setMains(mn);
+            setQuick(qk);
             setFilterOpen(false);
           }}
           onClose={() => setFilterOpen(false)}
@@ -533,11 +621,12 @@ export function ResipiScreen({ state, today, onOpen, onNew, onAddToBuy, onOpenDa
 }
 
 // Filters live in their own sheet so the list starts higher. Changes apply when you tap Show.
-function FilterSheet({ state, chips, status, mains, onApply, onClose }) {
+function FilterSheet({ state, chips, status, mains, quick, onApply, onClose }) {
   const { t, name } = useLang();
   const [st, setSt] = useState(status);
   const [mn, setMn] = useState(mains);
-  const n = libraryView(state, { status: st, mains: mn }).total;
+  const [qk, setQk] = useState(quick);
+  const n = libraryView(state, { status: st, mains: mn, quick: qk }).total;
   const toggle = (id) => setMn((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   return (
     <Sheet title={t('rc.filterTitle')} onClose={onClose}>
@@ -550,6 +639,14 @@ function FilterSheet({ state, chips, status, mains, onApply, onClose }) {
               {st === id && <Icon name="check" size={16} stroke={2.5} />} {id === 'good' ? t('rc.fGood') : t('rc.fUntried')}
             </button>
           ))}
+        </div>
+      </div>
+      <div className="sec">
+        <h3>{t('rc.fTime')}</h3>
+        <div className="chips">
+          <button className={`fchip ${qk ? 'on' : ''}`} aria-pressed={qk} onClick={() => setQk(!qk)}>
+            {qk && <Icon name="check" size={16} stroke={2.5} />} {t('rc.fQuick')}
+          </button>
         </div>
       </div>
       {chips.length > 0 && (
@@ -566,10 +663,10 @@ function FilterSheet({ state, chips, status, mains, onApply, onClose }) {
         </div>
       )}
       <div className="sheet-foot">
-        <button className="btn" onClick={() => { setSt(null); setMn([]); }} disabled={!st && !mn.length}>
+        <button className="btn" onClick={() => { setSt(null); setMn([]); setQk(false); }} disabled={!st && !mn.length && !qk}>
           {t('rc.fClear')}
         </button>
-        <button className="btn primary" onClick={() => onApply(st, mn)}>
+        <button className="btn primary" onClick={() => onApply(st, mn, qk)}>
           {t('rc.fShow', { n })}
         </button>
       </div>

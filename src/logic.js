@@ -324,6 +324,8 @@ export function saveRecipe(state, recipe) {
     ingredients,
     steps,
     note: (recipe.note || '').trim(),
+    minutes: cleanMinutes(recipe.minutes) || null,
+    cover: recipe.cover || null,
     edited: true,
   };
   const exists = state.recipes.some((r) => r.id === clean.id);
@@ -344,6 +346,38 @@ export function setRecipeStatus(state, recipeId, status, note) {
       r.id === recipeId ? { ...r, status, note: note !== undefined ? note : r.note } : r
     ),
   };
+}
+
+// Cook time: whole minutes 1–600. Blank gives null; anything else invalid gives undefined.
+export function cleanMinutes(v) {
+  const t = String(v ?? '').trim();
+  if (!t) return null;
+  if (!/^\d+$/.test(t)) return undefined;
+  const n = Number(t);
+  return n >= 1 && n <= 600 ? n : undefined;
+}
+
+// Photo changes don't count as editing, so starter recipes still follow the language.
+export function setRecipeCover(state, recipeId, cover) {
+  return { ...state, recipes: state.recipes.map((r) => (r.id === recipeId ? { ...r, cover } : r)) };
+}
+
+// No photo: the first main we have a sticker for, else the first main, else null (chef hat).
+export function coverFood(recipe) {
+  const mains = recipe.ingredients.filter((i) => i.kind === 'main');
+  const m = mains.find((i) => i.key) || mains[0];
+  return m ? { key: m.key || null, name: m.name, group: (m.key && groupOf(m.key)) || 'lain' } : null;
+}
+
+// Under a card: "@handle" for TikTok profile links, else the site, e.g. "resepi.my".
+export function sourceLine(link) {
+  const href = safeLink(link);
+  if (!href) return '';
+  const u = new URL(href);
+  const host = u.hostname.replace(/^(www|m)\./, '');
+  const handle = /tiktok\.com$/.test(host) && u.pathname.match(/^\/(@[\w.-]+)/);
+  if (handle) return handle[1];
+  return host.endsWith('tiktok.com') ? 'tiktok.com' : host;
 }
 
 // Only http(s) links are opened from the app.
@@ -409,10 +443,13 @@ export function monthGrid(y, monthIndex) {
 export const STORAGE_KEY = 'dapur-stok-v1';
 
 // Older saves had no food keys. Add them from the names so matching works across languages.
+// v4 adds optional recipe `cover` (photo id) and `minutes`; nothing to change in old data.
 export function migrate(state) {
-  if (state.v >= 3) return state;
-  if (state.v === 2) return regroup(state);
-  return regroup(migrateV1(state));
+  if (state.v >= 4) return state;
+  let s = state;
+  if (!(s.v >= 2)) s = migrateV1(s);
+  if (s.v < 3) s = regroup(s);
+  return { ...s, v: 4 };
 }
 
 // v3: six categories. Anything the app knows moves to its category; unknown things stay put.
@@ -523,8 +560,9 @@ export function lastCooked(recipe) {
 }
 
 // Library view: everything filtered, grouped by bucket, best first inside each group.
-export function libraryView(state, { query = '', status = null, ready = false, mains = [] } = {}) {
+export function libraryView(state, { query = '', status = null, ready = false, mains = [], quick = false } = {}) {
   const rows = state.recipes
+    .filter((r) => !quick || (r.minutes && r.minutes <= 30))
     .filter((r) => recipeMatchesQuery(r, query))
     .filter((r) => !status || (status === 'good' ? r.status === 'good' : r.status !== 'good'))
     .filter((r) => mains.length === 0 || mains.some((id) => usesMain(r, id)))

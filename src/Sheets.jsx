@@ -3,7 +3,7 @@ import { Sheet, Icon } from './ui.jsx';
 import { Cover, FoodTile } from './Art.jsx';
 import { fetchCover, putPhoto, shrink } from './photos.js';
 import { DateField } from './DateField.jsx';
-import { GROUP_ORDER } from './i18n.js';
+import { GROUP_ORDER, STORAGE_TIPS } from './i18n.js';
 import { useLang } from './lang.jsx';
 import {
   addMonths, batchesForMains, cookedLabel, daysLeft, fmtDate, fmtDateYear, guessKind, isOnToBuy, leftLabel, leftTone,
@@ -308,6 +308,14 @@ export function BatchSheet({ state, batch, today, onNote, onUsed, onBinned, onFr
         {batch.frozen && <span className="fact">{t('batch.frozen')}</span>}
         <span className={`chip ${leftTone(n)}`}>{leftLabel(n, lang)}</span>
       </div>
+      {STORAGE_TIPS[batch.key] && (
+        <p className="keep-tip">
+          <Icon name="leaf" size={18} />
+          <span>
+            <b>{t('tip.keep')}:</b> {STORAGE_TIPS[batch.key][lang]}
+          </span>
+        </p>
+      )}
 
       {showNote && (
         <label className="field">

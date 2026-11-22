@@ -8,7 +8,7 @@ import {
   addBatch, addOneOff, closeBatch, deleteItem, deleteRecipe, fmtDate, loadState, saveItem, saveRecipe,
   saveState, setBatchNote, setRecipeStatus, sweep, todayISO, uid,
   addToBuy, removeToBuy, settleToBuy, logCooked, freezeBatch, addToPlan, removeFromPlan, isPlanned,
-  setRecipeCover, STORAGE_KEY,
+  setRecipeCover, STORAGE_KEY, tipForPurchase,
 } from './logic.js';
 import { cleanPhotos } from './photos.js';
 import { sampleBatches, seedState } from './seed.js';
@@ -47,10 +47,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const showToast = useCallback((msg, undo, warn = false) => {
+  // A storage tip makes the toast two lines, so it stays a little longer.
+  const showToast = useCallback((msg, undo, warn = false, tip = null) => {
     clearTimeout(timer.current);
-    setToast({ msg, undo, warn });
-    timer.current = setTimeout(() => setToast(null), 7000);
+    setToast({ msg, undo, warn, tip });
+    timer.current = setTimeout(() => setToast(null), tip ? 10000 : 7000);
   }, []);
 
   /* keep a copy in the browser; say so (once) if that fails */
@@ -77,13 +78,18 @@ export default function App() {
   }, []);
 
   // Every change that has an undo goes through here.
-  const commit = (next, msg) => {
+  const commit = (next, msg, tip = null) => {
     const prev = state;
     setState(next);
-    showToast(msg, () => {
-      setState(prev);
-      setToast(null);
-    });
+    showToast(
+      msg,
+      () => {
+        setState(prev);
+        setToast(null);
+      },
+      false,
+      tip
+    );
   };
 
   /* ---- overlay stack ---- */
@@ -108,7 +114,7 @@ export default function App() {
   const addToStock = (item, opts) => {
     const r = addBatch(state, item, { today, ...opts });
     if (r.error) return showToast(t('toast.dateEmpty'), null, true);
-    commit(settle(r.state, r.batch), t('toast.inStock', { name: name(item), date: fmtDate(today, lang) }));
+    commit(settle(r.state, r.batch), t('toast.inStock', { name: name(item), date: fmtDate(today, lang) }), tipForPurchase(r.state, r.batch));
   };
 
   const onTick = (item) => {
@@ -163,7 +169,7 @@ export default function App() {
             const r = addOneOff(state, { ...data, today });
             if (r.error) return;
             pop();
-            commit(settle(r.state, r.batch), t('toast.inStock', { name: name(r.batch), date: fmtDate(today, lang) }));
+            commit(settle(r.state, r.batch), t('toast.inStock', { name: name(r.batch), date: fmtDate(today, lang) }), tipForPurchase(r.state, r.batch));
           }}
         />
       );
@@ -403,7 +409,15 @@ export default function App() {
 
       {toast && (
         <div className={`toast ${toast.warn ? 'warn' : ''} ${sheet ? 'under-sheet' : ''}`} role="status" aria-live="polite">
-          <span>{toast.msg}</span>
+          <span>
+            {toast.msg}
+            {toast.tip && (
+              <span className="toast-tip">
+                <Icon name="leaf" size={16} />
+                {toast.tip[lang]}
+              </span>
+            )}
+          </span>
           {toast.undo && <button onClick={toast.undo}>{t('common.undo')}</button>}
         </div>
       )}

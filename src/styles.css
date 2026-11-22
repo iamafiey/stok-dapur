@@ -575,3 +575,9 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .choice b { display: block; font-size: 17px; color: var(--green); }
 .choice .small { display: block; margin-top: 3px; }
 .choice-ico { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--sage-soft); color: var(--green); display: grid; place-items: center; }
+
+/* storage tips: quiet, never a card or a button */
+.toast-tip { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; font-size: 14px; font-weight: 500; line-height: 1.35; color: var(--sage-soft); }
+.toast-tip svg, .keep-tip svg { flex: none; margin-top: 2px; }
+.keep-tip { display: flex; align-items: flex-start; gap: 8px; margin: 14px 0 0; font-size: 15px; line-height: 1.4; color: var(--sage); }
+.keep-tip b { font-weight: 700; }

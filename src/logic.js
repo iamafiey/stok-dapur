@@ -1,7 +1,7 @@
 // Pure logic for Dapur Stok. No React, no browser APIs except in storage helpers.
 // Dates are local 'YYYY-MM-DD' strings so there is no timezone drift.
 
-import { FOODS, MONTHS, MONTHS_FULL, makeT, keyFromName, namesFor, recipeView, groupOf } from './i18n.js';
+import { FOODS, MONTHS, MONTHS_FULL, makeT, keyFromName, namesFor, recipeView, groupOf, STORAGE_TIPS } from './i18n.js';
 
 // A batch that is this many days past its date and still not ticked off clears itself.
 export const AUTO_CLEAR_AFTER_DAYS = 3;
@@ -180,6 +180,15 @@ export function addOneOff(state, opts) {
 }
 
 // status: 'used' | 'binned' | 'auto'
+// After a batch goes into stock: its storage tip, but only on the first two buys of that food.
+// Counts every batch of the food (used and binned too), not sample data. Call with the new state.
+export function tipForPurchase(state, batch) {
+  const tip = batch && batch.key && STORAGE_TIPS[batch.key];
+  if (!tip) return null;
+  const buys = state.batches.filter((b) => b.key === batch.key && !b.sample).length;
+  return buys <= 2 ? tip : null;
+}
+
 export function closeBatch(state, batchId, status, today) {
   return {
     ...state,

@@ -8,9 +8,9 @@ import {
   libraryView, recipeMatchesQuery, guessKind, findFood, addToBuy, settleToBuy, isOnToBuy, toBuyList,
   logCooked, batchesForMains, oneShort, mainKeys, cookedLabel, needToBuy, freezeBatch, canFreeze,
   planDays, weekdayIndex, planFor, addToPlan, removeFromPlan, prunePlan, planSuggestions, planNeeds,
-  coverFood, sourceLine, cleanMinutes, setRecipeCover,
+  coverFood, sourceLine, cleanMinutes, setRecipeCover, tipForPurchase,
 } from '../src/logic.js';
-import { STR, FOODS, SEED_TEXT, keyFromName, foodName, recipeView, makeT } from '../src/i18n.js';
+import { STR, FOODS, SEED_TEXT, STORAGE_TIPS, keyFromName, foodName, recipeView, makeT, groupOf } from '../src/i18n.js';
 import { seedState, sampleBatches } from '../src/seed.js';
 
 const T = '2026-11-21';
@@ -606,4 +606,29 @@ test('fallback cover: protein first, then veg, then fruit, then the rest', () =>
   assert.equal(coverFood(r('Beras', 'Nanas')).key, 'nanas');
   assert.equal(coverFood(r('Mystery', 'Santan')).key, 'santan');
   assert.equal(coverFood(r('Ayam', 'Udang')).key, 'ayam', 'same group: first listed wins');
+});
+
+test('storage tips: both languages, known foods, no condiments, pantry only santan and roti', () => {
+  for (const [k, tip] of Object.entries(STORAGE_TIPS)) {
+    assert.ok(FOODS[k], `no food for tip ${k}`);
+    assert.ok(tip.en && tip.ms, `tip ${k} needs en and ms`);
+    assert.notEqual(groupOf(k), 'perencah', `no condiment tips: ${k}`);
+    if (groupOf(k) === 'pantri') assert.ok(['santan', 'roti'].includes(k), `pantry tip not agreed: ${k}`);
+  }
+});
+
+test('storage tip shows on the first two buys of a food only', () => {
+  let s = seedState();
+  const bayam = item(s, 'i-bayam');
+  let r = addBatch(s, bayam, { today: T });
+  assert.equal(tipForPurchase(r.state, r.batch), STORAGE_TIPS.bayam, '1st buy');
+  r = addBatch(closeBatch(r.state, r.batch.id, 'used', T), bayam, { today: T });
+  assert.equal(tipForPurchase(r.state, r.batch), STORAGE_TIPS.bayam, '2nd buy, even after the 1st was used');
+  r = addBatch(r.state, bayam, { today: T });
+  assert.equal(tipForPurchase(r.state, r.batch), null, '3rd buy: learned');
+  const sample = { ...seedState(), batches: sampleBatches(T, 'en') };
+  const k = addBatch(sample, item(sample, 'i-kangkung'), { today: T });
+  assert.equal(tipForPurchase(k.state, k.batch), STORAGE_TIPS.kangkung, 'sample data does not count');
+  const kicap = addOneOff(seedState(), { name: 'Kicap', today: T });
+  assert.equal(tipForPurchase(kicap.state, kicap.batch), null, 'no tip, nothing shown');
 });

@@ -293,6 +293,47 @@ export const SAMPLE_TEXT = {
   ms: { pumpkinNote: 'Nak cuba sup labu hujung minggu' },
 };
 
+
+// One line on how to keep a food, shown after its first two buys and in the batch sheet.
+// Fresh foods only, plus santan and roti (pantry, but they spoil fast once opened). No condiments.
+export const STORAGE_TIPS = {
+  bayam: { en: "Don't wash before storing. Wrap in dry kitchen paper, bag it, keep in the veg drawer.", ms: "Jangan basuh dulu. Balut dengan tisu dapur kering, masuk plastik, simpan di laci sayur." },
+  kangkung: { en: "Keep unwashed, wrapped in dry kitchen paper in a bag. Use within 2–3 days.", ms: "Jangan basuh dulu. Balut dengan tisu dapur kering dalam plastik. Guna dalam 2–3 hari." },
+  sawi: { en: "Unwashed, wrapped in kitchen paper, in a bag in the veg drawer.", ms: "Jangan basuh, balut tisu dapur, masuk plastik di laci sayur." },
+  kailan: { en: "Unwashed, wrapped in kitchen paper, in a bag in the veg drawer.", ms: "Jangan basuh, balut tisu dapur, masuk plastik di laci sayur." },
+  brokoli: { en: "Keep unwashed in a loose bag in the fridge. Wash just before cooking.", ms: "Simpan tanpa basuh dalam plastik longgar di peti sejuk. Basuh sebelum masak." },
+  kobis: { en: "Keep whole in the veg drawer. Once cut, wrap the cut side tightly.", ms: "Simpan sebiji di laci sayur. Bila dah potong, balut ketat bahagian yang dipotong." },
+  'lobak-merah': { en: "Cut off any leafy tops, keep in a bag in the veg drawer.", ms: "Buang daun di atas, simpan dalam plastik di laci sayur." },
+  timun: { en: "Wrap in kitchen paper and keep in the fridge, away from bananas and tomatoes.", ms: "Balut tisu dapur, simpan di peti sejuk, jauh dari pisang dan tomato." },
+  tomato: { en: "Keep out of the fridge, away from sun, until ripe. Fridge only once very ripe.", ms: "Simpan di luar peti, jauh dari matahari sampai masak. Masuk peti bila dah sangat masak." },
+  terung: { en: "Keep in the veg drawer and use within a few days.", ms: "Simpan di laci sayur, guna dalam beberapa hari." },
+  bendi: { en: "Keep dry and unwashed in a paper bag in the fridge.", ms: "Simpan kering tanpa basuh dalam beg kertas di peti sejuk." },
+  'kacang-panjang': { en: "Unwashed, in a bag in the veg drawer.", ms: "Tanpa basuh, dalam plastik di laci sayur." },
+  taugeh: { en: "Keep cold and use within 1–2 days. Rinse just before cooking.", ms: "Simpan sejuk, guna dalam 1–2 hari. Bilas sebelum masak." },
+  cendawan: { en: "Paper bag in the fridge, not plastic. Wipe, don't soak.", ms: "Beg kertas di peti sejuk, bukan plastik. Lap, jangan rendam." },
+  cili: { en: "Keep dry in a container lined with kitchen paper. Freeze extra whole.", ms: "Simpan kering dalam bekas berlapik tisu dapur. Lebihan boleh beku sebiji-sebiji." },
+  'daun-bawang': { en: "Wrap in slightly damp kitchen paper, bag, fridge.", ms: "Balut tisu dapur lembap sikit, masuk plastik, peti sejuk." },
+  'daun-sup': { en: "Wrap in slightly damp kitchen paper, bag, fridge.", ms: "Balut tisu dapur lembap sikit, masuk plastik, peti sejuk." },
+  serai: { en: "Wrap and keep in the fridge, or slice and freeze.", ms: "Balut dan simpan di peti sejuk, atau hiris dan beku." },
+  halia: { en: "Keep unpeeled in a bag in the fridge, or freeze.", ms: "Simpan tanpa kupas dalam plastik di peti sejuk, atau beku." },
+  kentang: { en: "Cool, dark, dry place, not the fridge. Keep away from onions.", ms: "Tempat sejuk, gelap, kering, bukan peti. Jauhkan dari bawang." },
+  'bawang-besar': { en: "Cool, dry, airy place, not the fridge. Keep away from potatoes.", ms: "Tempat sejuk, kering, berangin, bukan peti. Jauhkan dari kentang." },
+  'bawang-merah': { en: "Cool, dry, airy place, not the fridge.", ms: "Tempat sejuk, kering, berangin, bukan peti." },
+  'bawang-putih': { en: "Cool, dry, airy place, not the fridge.", ms: "Tempat sejuk, kering, berangin, bukan peti." },
+  pisang: { en: "Room temperature, away from other fruit (it ripens them faster).", ms: "Suhu bilik, jauh dari buah lain (ia cepatkan buah lain masak)." },
+  limau: { en: "In a bag in the fridge.", ms: "Dalam plastik di peti sejuk." },
+  telur: { en: "In the fridge, pointed end down. Don't wash until you use them.", ms: "Di peti sejuk, hujung tajam ke bawah. Jangan basuh sampai nak guna." },
+  ayam: { en: "Bottom shelf in a container so it can't drip. Cook in 1–2 days or freeze. Thaw in the fridge.", ms: "Rak paling bawah dalam bekas supaya tak menitis. Masak dalam 1–2 hari atau beku. Nyahbeku dalam peti." },
+  ikan: { en: "Pat dry, keep in a container on the bottom shelf. Cook in 1–2 days or freeze.", ms: "Lap kering, simpan dalam bekas di rak bawah. Masak dalam 1–2 hari atau beku." },
+  udang: { en: "Keep cold in a container. Cook in 1–2 days or freeze.", ms: "Simpan sejuk dalam bekas. Masak dalam 1–2 hari atau beku." },
+  sotong: { en: "Keep cold in a container. Cook in 1–2 days or freeze.", ms: "Simpan sejuk dalam bekas. Masak dalam 1–2 hari atau beku." },
+  'daging-lembu': { en: "Bottom shelf in a container. Cook in 1–2 days or freeze.", ms: "Rak bawah dalam bekas. Masak dalam 1–2 hari atau beku." },
+  tauhu: { en: "Once opened, cover with water in a container and change the water daily.", ms: "Bila dah buka, rendam dalam air dalam bekas, tukar air setiap hari." },
+  'susu-segar': { en: "Back of the fridge, not the door.", ms: "Bahagian belakang peti, bukan di pintu." },
+  santan: { en: "After opening, cover and keep in the fridge. Use within 1–2 days.", ms: "Lepas buka, tutup dan simpan di peti sejuk. Guna dalam 1–2 hari." },
+  roti: { en: "Keep in its bag at room temperature. Freeze slices to keep longer.", ms: "Simpan dalam plastiknya pada suhu bilik. Beku kepingan untuk tahan lama." },
+};
+
 /* ---------- UI strings ---------- */
 
 const en = {
@@ -650,6 +691,7 @@ const en = {
   'add.onceSub': 'Goes straight into stock, with a note on why.',
   'use.used': 'Used: {name}',
   'use.binned': 'Threw away: {name}',
+  'tip.keep': 'How to keep it',
 };
 
 const ms = {
@@ -1007,6 +1049,7 @@ const ms = {
   'add.onceSub': 'Terus masuk stok, dengan nota kenapa beli.',
   'use.used': 'Dah guna: {name}',
   'use.binned': 'Dah buang: {name}',
+  'tip.keep': 'Cara simpan',
 };
 
 export const STR = { en, ms };

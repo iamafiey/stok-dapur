@@ -11,7 +11,7 @@ Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home
 - **For any visual or design change, describe what you'll change and get her OK first.** Bug fixes can go straight in.
 - She's a designer: keep to the brand look (below) and meet WCAG 2.1 AA (contrast, 44px touch targets, labels).
 - Before handing back: run `npm test`, run `npm run build`, and click through the change at phone width (390px) in both EN and BM.
-- She deploys herself with `npm run deploy`. Don't deploy for her.
+- Deploy it yourself after every finished change: once npm test and npm run build pass, and (for design changes) after I've OK'd the plan, commit, then run `npm run deploy`. Tell me the address it printed. Never deploy with failing tests or a broken build. If a deploy fails, show me the error instead of retrying blindly.
 
 ## Hard rules (decided with her, don't undo)
 

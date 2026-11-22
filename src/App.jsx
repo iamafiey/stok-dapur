@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, LangToggle } from './ui.jsx';
-import { StokScreen, SenaraiScreen, ResipiScreen, KalendarScreen } from './Screens.jsx';
+import { StokScreen, ShopScreen, ResipiScreen, KalendarScreen } from './Screens.jsx';
 import {
   AddChoiceSheet, BatchSheet, CookedSheet, StackSheet, DateSheet, FrozenSheet, ItemSheet, OneOffSheet, RecipeFormSheet, RecipeSheet,
 } from './Sheets.jsx';
 import {
-  addBatch, addOneOff, closeBatch, deleteItem, deleteRecipe, fmtDate, loadState, saveItem, saveRecipe,
+  addOneOff, closeBatch, deleteItem, deleteRecipe, fmtDate, loadState, saveItem, saveRecipe,
   saveState, setBatchNote, setRecipeStatus, sweep, todayISO, uid,
   addToBuy, removeToBuy, settleToBuy, logCooked, freezeBatch, addToPlan, removeFromPlan, isPlanned,
-  setRecipeCover, STORAGE_KEY, tipForPurchase,
+  setRecipeCover, STORAGE_KEY, tipForPurchase, toggleBasket, tripQuestions, doneShopping, usualDays,
 } from './logic.js';
 import { cleanPhotos } from './photos.js';
 import { sampleBatches, seedState } from './seed.js';
@@ -18,7 +18,7 @@ import { recipeView } from './i18n.js';
 
 const TABS = [
   ['stok', 'nav.stock', 'stock'],
-  ['senarai', 'nav.list', 'list'],
+  ['senarai', 'nav.list', 'cart'],
   ['resipi', 'nav.recipes', 'book'],
   ['kalendar', 'nav.calendar', 'cal'],
 ];
@@ -110,18 +110,26 @@ export default function App() {
     commit(addToBuy(state, ingredient, raw, title, today), t('toast.buyAdded', { name: name(ingredient) }));
   };
 
-  /* ---- ticking an item ---- */
-  const addToStock = (item, opts) => {
-    const r = addBatch(state, item, { today, ...opts });
-    if (r.error) return showToast(t('toast.dateEmpty'), null, true);
-    commit(settle(r.state, r.batch), t('toast.inStock', { name: name(item), date: fmtDate(today, lang) }), tipForPurchase(r.state, r.batch));
+  /* ---- shopping: basket, then Done shopping ---- */
+  // The basket is saved with everything else, so a half-done shop survives closing the app.
+  const onToggleBasket = (entry) => setState((s) => toggleBasket(s, entry));
+  // Everything goes in at once: one toast, one Undo for the whole trip.
+  // The first food bought for the first or second time brings its storage tip.
+  const finishTrip = (answers) => {
+    const r = doneShopping(state, answers, today, (titles) => t('buy.note', { titles: titles.join(', ') }));
+    if (!r.added.length) return setState(r.state);
+    let tip = null;
+    for (const b of r.added) {
+      const found = tipForPurchase(r.state, b);
+      if (found) {
+        tip = { ...found, name: r.added.length > 1 ? name(b) : '' };
+        break;
+      }
+    }
+    commit(r.state, t('toast.trip', { n: r.added.length, date: fmtDate(today, lang) }), tip);
   };
-
-  const onTick = (item) => {
-    if (item.hasExpiry) return push({ t: 'date', itemId: item.id });
-    if (item.frozenDays) return push({ t: 'frozen', itemId: item.id });
-    addToStock(item, {});
-  };
+  // Only items that need a date or fresh/frozen ask, one small sheet after another.
+  const onDoneShopping = () => (tripQuestions(state).length ? push({ t: 'trip', i: 0, answers: {} }) : finishTrip({}));
 
   const itemById = (id) => state.items.find((i) => i.id === id);
   const batchById = (id) => state.batches.find((b) => b.id === id);
@@ -130,33 +138,25 @@ export default function App() {
   /* ---- render the top overlay ---- */
   let sheet = null;
   if (top) {
-    if (top.t === 'date') {
-      const item = itemById(top.itemId);
-      if (item)
-        sheet = (
-          <DateSheet
-            item={item}
-            today={today}
-            onClose={pop}
-            onSave={(expiresOn) => {
-              pop();
-              addToStock(item, { expiresOn });
-            }}
-          />
-        );
-    } else if (top.t === 'frozen') {
-      const item = itemById(top.itemId);
-      if (item)
-        sheet = (
-          <FrozenSheet
-            item={item}
-            onClose={pop}
-            onPick={(frozen) => {
-              pop();
-              addToStock(item, { frozen });
-            }}
-          />
-        );
+    if (top.t === 'trip') {
+      // Closing a step stops the trip; the basket stays as it was.
+      const qs = tripQuestions(state);
+      const q = qs[top.i];
+      const answer = (a) => {
+        const answers = { ...top.answers, [q.id]: a };
+        if (top.i + 1 < qs.length) return replaceTop({ t: 'trip', i: top.i + 1, answers });
+        pop();
+        finishTrip(answers);
+      };
+      const step = qs.length > 1 ? t('shop.step', { i: top.i + 1, n: qs.length }) : '';
+      if (q)
+        sheet =
+          q.ask === 'date' ? (
+            <DateSheet key={q.id} item={q.item} today={today} step={step} onClose={pop} onSave={(expiresOn) => answer({ expiresOn })}
+              onSkip={() => answer({ skip: true })} skipDays={usualDays(q.item)} />
+          ) : (
+            <FrozenSheet key={q.id} item={q.item} step={step} onClose={pop} onPick={(frozen) => answer({ frozen })} />
+          );
     } else if (top.t === 'addChoice') {
       sheet = <AddChoiceSheet onClose={pop} onUsual={() => replaceTop({ t: 'item' })} onOnce={() => replaceTop({ t: 'oneOff' })} />;
     } else if (top.t === 'oneOff') {
@@ -380,14 +380,13 @@ export default function App() {
           />
         )}
         {tab === 'senarai' && (
-          <SenaraiScreen
+          <ShopScreen
             state={state}
             today={today}
-            onTick={onTick}
+            onToggle={onToggleBasket}
             onEditItem={(id) => push({ t: 'item', id })}
-            onBuyOneOff={(e) => push({ t: 'oneOff', prefill: { name: name(e), note: t('buy.note', { titles: e.recipeTitle }) } })}
-            onBuyPlanned={(e, labels) => push({ t: 'oneOff', prefill: { name: name(e), note: t('buy.note', { titles: labels.join(', ') }) } })}
             onRemoveBuy={(e) => commit(removeToBuy(state, e.id), t('toast.buyRemoved', { name: name(e) }))}
+            onDone={onDoneShopping}
           />
         )}
         {tab === 'resipi' && (
@@ -414,7 +413,10 @@ export default function App() {
             {toast.tip && (
               <span className="toast-tip">
                 <Icon name="leaf" size={16} />
-                {toast.tip[lang]}
+                <span>
+                  {toast.tip.name ? `${toast.tip.name}: ` : ''}
+                  {toast.tip[lang]}
+                </span>
               </span>
             )}
           </span>

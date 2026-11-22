@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  splitQty,
+  splitQty, STATE_V, basketList, inBasket, toggleBasket, tripQuestions, doneShopping,
   addDays, addMonths, daysLeft, fmtDate, leftLabel, leftTone, monthGrid,
   addBatch, addOneOff, closeBatch, saveItem, sweep, useFirst, activeBatches,
   recipeMatch, recipesForItem, cookableNow, saveRecipe, setRecipeStatus,
@@ -318,7 +318,7 @@ test('old saves without keys are upgraded', () => {
     recipes: [{ id: 'r1', title: 'X', link: '', status: 'untried', note: '', ingredients: [{ name: 'Ayam', kind: 'main' }], steps: [] }],
   };
   const up = migrate(old);
-  assert.equal(up.v, 4);
+  assert.equal(up.v, STATE_V);
   assert.equal(up.items[0].key, 'ayam');
   assert.equal(up.batches[0].key, 'ayam');
   assert.equal(up.recipes[0].ingredients[0].key, 'ayam');
@@ -524,12 +524,12 @@ test('need to buy: ticking chicken takes it off, a frozen pack keeps it off', ()
   assert.ok(!n.items.some((x) => x.item.id === 'i-ayam') && !n.soon.some((x) => x.item.id === 'i-ayam'), 'frozen pack covers it');
 });
 
-test('v3 saves move to v4 untouched; recipes may lack cover and minutes', () => {
+test('v3 saves move up untouched; recipes may lack cover and minutes', () => {
   const v3 = { ...seedState(), v: 3 };
   const up = migrate(v3);
-  assert.equal(up.v, 4);
+  assert.equal(up.v, STATE_V);
   assert.deepEqual(up.recipes, v3.recipes);
-  assert.equal(seedState().v, 4);
+  assert.equal(seedState().v, STATE_V);
 });
 
 test('cover fallback: first main with a known food, else null', () => {
@@ -649,4 +649,59 @@ test('splitQty puts a leading amount in its own column and leaves the rest alone
   assert.deepEqual(q('Bayam'), ['', 'Bayam']);
   assert.deepEqual(q('Garam secukup rasa'), ['', 'Garam secukup rasa']);
   assert.deepEqual(q('7up'), ['', '7up']);
+});
+
+/* ---------- shopping basket (state v5) ---------- */
+
+const shopState = () => {
+  const s = seedState();
+  const items = [
+    { id: 'i-bayam', name: 'Bayam', key: 'bayam', group: 'sayur', hasExpiry: false, shelfDays: 5, frozenDays: null },
+    { id: 'i-ayam', name: 'Ayam', key: 'ayam', group: 'protein', hasExpiry: false, shelfDays: 2, frozenDays: 90 },
+    { id: 'i-kicap', name: 'Kicap', key: 'kicap', group: 'perencah', hasExpiry: true, shelfDays: 3, frozenDays: null },
+  ];
+  return { ...s, items, batches: [], toBuy: [], plan: {} };
+};
+
+test('v4 saves migrate to v5 with an empty basket, and the basket survives save and load', () => {
+  const v4 = { v: 4, items: [], batches: [], recipes: [], toBuy: [] };
+  const up = migrate(v4);
+  assert.equal(up.v, STATE_V);
+  assert.deepEqual(up.basket, []);
+  let s = toggleBasket(shopState(), { id: 'i-bayam', itemId: 'i-bayam' });
+  s = toggleBasket(s, { id: 'x1', name: 'Serai', note: 'For Ayam masak kicap' });
+  const store = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
+  assert.equal(saveState(s, store), true);
+  const back = loadState(seedState, store);
+  assert.deepEqual(basketList(back).map((e) => e.id), ['i-bayam', 'x1']);
+  // tap again takes it out
+  assert.equal(inBasket(toggleBasket(back, { id: 'i-bayam', itemId: 'i-bayam' }), 'i-bayam'), false);
+});
+
+test('Done shopping adds everything, asks only date and fresh/frozen items, and empties the basket', () => {
+  const today = '2026-11-22';
+  let s = shopState();
+  s = addToBuy(s, { name: 'Serai', key: 'serai', kind: 'main' }, { id: 'r1' }, 'Ayam masak kicap', today);
+  for (const id of ['i-bayam', 'i-ayam', 'i-kicap']) s = toggleBasket(s, { id, itemId: id });
+  const extra = s.toBuy[0];
+  s = toggleBasket(s, { id: extra.id, name: extra.name });
+  assert.deepEqual(tripQuestions(s).map((q) => [q.id, q.ask]), [['i-ayam', 'frozen'], ['i-kicap', 'date']]);
+
+  const before = s;
+  const r = doneShopping(s, { 'i-ayam': { frozen: true }, 'i-kicap': { expiresOn: '2027-05-01' } }, today, (titles) => `For ${titles.join(', ')}`);
+  assert.equal(r.added.length, 4);
+  assert.deepEqual(r.state.basket, []);
+  const by = (k) => r.state.batches.find((b) => b.key === k || b.name === k);
+  assert.equal(by('kicap').expiresOn, '2027-05-01');
+  assert.equal(by('ayam').frozen, true);
+  assert.equal(by('bayam').expiresOn, '2026-11-27');
+  assert.equal(by('Serai').note, 'For Ayam masak kicap');
+  assert.equal(r.state.toBuy.length, 0, 'the To buy entry is settled');
+  // Undo puts back the state from before the trip: Done shopping never changes it.
+  assert.equal(before.batches.length, 0);
+  assert.equal(basketList(before).length, 4);
+
+  // a skipped date gets the food's usual shelf life instead of blocking the trip
+  const skipped = doneShopping(toggleBasket(shopState(), { id: 'i-kicap', itemId: 'i-kicap' }), { 'i-kicap': { skip: true } }, today, () => '');
+  assert.equal(skipped.state.batches[0].expiresOn, '2027-05-21');
 });

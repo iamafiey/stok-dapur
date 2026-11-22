@@ -1,7 +1,7 @@
 # Stok Dapur — project notes for Claude
 
 A personal household food-stock tracker for Afi (Bangi, Malaysia). Its job: stop vegetables rotting in the fridge.
-You tick what you bought, the app shows what to use first, and it suggests what to cook from **her own** saved recipes.
+In Shop you tick things into the basket and tap Done shopping; the app shows what to use first, and it suggests what to cook from **her own** saved recipes.
 
 Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home-screen app.
 
@@ -18,7 +18,7 @@ Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home
 - **The app never invents or picks recipes.** Suggestions come only from recipes she saved. No AI recipe generation.
 - **No server for data, no accounts, no sync, no backup/export.** Data lives in the phone's browser. (Cloudflare Pages Functions are OK for stateless helpers, e.g. fetching a link's cover image.)
 - No push notifications for now; the in-app "Use first" card is the nudge.
-- No receipt or photo scanning to add stock. Adding stock is ticking a saved list.
+- No receipt or photo scanning to add stock. Adding stock is ticking a saved list (into the basket, then Done shopping).
 - Leftovers tracking and backup were offered and declined.
 
 ## Stack
@@ -35,15 +35,15 @@ Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home
 - `src/logic.js`: all pure logic (dates, stock batches, recipes, matching, to-buy, plan, categories, storage, migrations). No React.
 - `src/i18n.js`: `FOODS` (109 foods with en/ms/aliases), `FOOD_GROUP` categories, `STR.en` / `STR.ms` strings, `makeT`. A test enforces identical keys and placeholders in both languages. Plurals use `key.one` / `key.other`.
 - `src/seed.js`: starter usual items, 5 starter recipes, sample data.
-- `src/App.jsx`: state, overlay/sheet stack (`push` / `pop` / `replaceTop`), `commit(next, msg)` (every change gets a 7s Undo toast), tabs.
-- `src/Screens.jsx`: Stock, Usual List, Recipes, Calendar screens.
+- `src/App.jsx`: state, overlay/sheet stack (`push` / `pop` / `replaceTop`), `commit(next, msg, tip)` (every change gets a 7s Undo toast, 10s with a storage tip), tabs, and the shopping trip (`onDoneShopping` → one `trip` sheet per question → `finishTrip`, one commit and one Undo for the whole trip).
+- `src/Screens.jsx`: Stock, Shop, Recipes, Calendar screens. The four tabs are Stock, Shop (internal tab id `senarai`), Recipes, Calendar.
 - `src/Sheets.jsx`: bottom sheets (date, frozen, one-off, item, batch, recipe, recipe form, cooked, stack).
 - `src/plan.jsx`: weekly plan strip and sheets. `src/DateField.jsx`: slide-up calendar date picker.
 - `src/Art.jsx`: `FoodTile` (sticker picture, or Tabler fallback), `Cover` (recipe photo, else main's sticker on its category tint, else chef hat), `Blob`. `src/ui.jsx`: `Icon`, `Sheet`, `LangToggle`, `InstallHint`.
 - `src/photos.js`: recipe photos in IndexedDB (`putPhoto`, `photoUrl`, `shrink` to 640px WebP/JPEG, `fetchCover`). `cleanPhotos` runs on app open and drops photos no recipe uses, so Undo still works after a delete.
 - `functions/api/cover.js`: Pages Function `GET /api/cover?url=` returns a link's cover image (YouTube oEmbed, blog `og:image`). Stateless; http(s) only, blocks local/private hosts, 5s timeout, size caps. Not served by `npm run dev`; test with `npx wrangler pages dev dist`. TikTok oEmbed gives no thumbnail and Instagram/Facebook need a token, so those fall back to adding a photo.
 
-## Data model (localStorage `dapur-stok-v1`, state `v: 4`)
+## Data model (localStorage `dapur-stok-v1`, state `v: 5`, `STATE_V` in logic.js)
 
 - `items`: usual list `{ id, key, name, group, hasExpiry, shelfDays, frozenDays }`
 - `batches`: things in stock `{ id, itemId|null, key, name, group, boughtOn, expiresOn, frozen, note, status: have|used|binned|auto, closedOn }`
@@ -51,12 +51,14 @@ Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home
 - Photos themselves live in IndexedDB `dapur-stok-photos`, never in localStorage. The grid/list choice is in localStorage `dapur-stok-recipe-view`.
 - `toBuy`: `[{ id, name, key, itemId|null, group, recipeId, recipeTitle, addedOn }]`
 - `plan`: `{ 'YYYY-MM-DD': [recipeId] }`, a rolling 7 days; past days are pruned in `sweep`.
+- `basket`: things ticked in Shop but not yet in stock: `[{ id, itemId }]` for usual items, `[{ id, name, note }]` for To buy / planned-meal extras. Saved so a half-done shop survives closing the app. `doneShopping()` turns it into batches (settling To buy, filling the "For <recipe>" note) and empties it; `tripQuestions()` lists the items that need a date or fresh/frozen first. A skipped date uses `usualDays(item)`.
 - Dates are local `YYYY-MM-DD` strings. Changing the shape means bumping `v` and adding a step to `migrate()`, with a test.
 
 Categories (`group`): sayur (Veg & herbs), buah (Fruit), protein, susu (Dairy & drinks), pantri (Pantry), perencah (Condiments & spices), lain (Other).
 
 Key behaviours worth knowing:
 - Matching is on **main** ingredients only, by food key (cross-language) with a whole-word name fallback ("ayam" must not match "bayam").
+- Shop shows `needToBuy` grouped by category in `GROUP_ORDER` (shop order), then Might need soon, then a collapsed "Everything I usually buy", then In the basket with a sticky Done shopping button.
 - `needToBuy`: fresh groups show when out of stock, or when **every** batch has 2 days or fewer left (never on the day bought). Shelf groups only show once tracked and run out. Also includes To buy items and missing mains for planned meals.
 - Same food bought twice stacks into one tile (×2). Fresh and frozen stack separately.
 

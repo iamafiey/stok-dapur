@@ -471,12 +471,14 @@ export const STORAGE_KEY = 'dapur-stok-v1';
 
 // Older saves had no food keys. Add them from the names so matching works across languages.
 // v4 adds optional recipe `cover` (photo id) and `minutes`; nothing to change in old data.
+// v5 adds the shopping `basket` (empty to start).
+export const STATE_V = 5;
 export function migrate(state) {
-  if (state.v >= 4) return state;
+  if (state.v >= STATE_V) return state;
   let s = state;
   if (!(s.v >= 2)) s = migrateV1(s);
   if (s.v < 3) s = regroup(s);
-  return { ...s, v: 4 };
+  return { ...s, basket: s.basket || [], v: STATE_V };
 }
 
 // v3: six categories. Anything the app knows moves to its category; unknown things stay put.
@@ -756,6 +758,63 @@ export function needToBuy(state, today) {
       fromPlan: true,
     }));
   return { items, soon, extras, planExtras };
+}
+
+/* ---------- shopping basket ---------- */
+
+// Ticking in Shop puts things in the basket; nothing goes into stock until Done shopping.
+// An entry is { id, itemId } for a usual item, or { id, name, note } for anything else
+// (a To buy extra or a planned meal's ingredient). It is saved, so closing the app mid-shop keeps it.
+export function basketList(state) {
+  return state.basket || [];
+}
+
+export function inBasket(state, id) {
+  return basketList(state).some((e) => e.id === id);
+}
+
+export function toggleBasket(state, entry) {
+  const list = basketList(state);
+  return { ...state, basket: inBasket(state, entry.id) ? list.filter((e) => e.id !== entry.id) : [...list, entry] };
+}
+
+// The basket's usual items that need a question before they go in: an expiry date, or fresh/frozen.
+export function tripQuestions(state) {
+  return basketList(state)
+    .map((e) => ({ entry: e, item: e.itemId && state.items.find((i) => i.id === e.itemId) }))
+    .filter((x) => x.item && (x.item.hasExpiry || x.item.frozenDays))
+    .map(({ entry, item }) => ({ id: entry.id, item, ask: item.hasExpiry ? 'date' : 'frozen' }));
+}
+
+// How long a food usually lasts, for a skipped expiry date.
+export function usualDays(item) {
+  return KEY_DAYS[item.key] || GROUP_DAYS[item.group] || ONE_OFF_DEFAULT_DAYS;
+}
+
+// Everything in the basket goes into stock in one go, and the basket empties.
+// answers: { [entryId]: { expiresOn } | { frozen } | { skip: true } }. A skipped date gets the food's usual shelf life.
+// noteFor(titles) words the "For <recipe>" note, as when ticking one thing. Returns the new state and the batches added.
+export function doneShopping(state, answers, today, noteFor) {
+  let next = state;
+  const added = [];
+  for (const e of basketList(state)) {
+    let r;
+    if (e.itemId) {
+      const item = state.items.find((i) => i.id === e.itemId);
+      if (!item) continue; // deleted while in the basket
+      const a = answers[e.id] || {};
+      const skip = item.hasExpiry && (a.skip || !a.expiresOn);
+      const opts = skip ? { expiresOn: addDays(today, usualDays(item)) } : a;
+      r = addBatch(next, item, { today, ...opts });
+    } else {
+      r = addOneOff(next, { name: e.name, note: e.note || '', today });
+    }
+    if (r.error) continue;
+    const s = settleToBuy(r.state, r.batch.id);
+    next = s.titles.length && !r.batch.note ? setBatchNote(s.state, r.batch.id, noteFor(s.titles)) : s.state;
+    added.push(next.batches.find((b) => b.id === r.batch.id));
+  }
+  return { state: { ...next, basket: [] }, added };
 }
 
 /* ---------- freezer ---------- */

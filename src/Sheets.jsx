@@ -101,7 +101,8 @@ export function RecipeLine({ entry, onOpen }) {
 
 /* ---------- expiry date (items marked "has expiry") ---------- */
 
-export function DateSheet({ item, today, onSave, onClose }) {
+// In a shopping trip: `step` ("2 of 3") and `onSkip`, which gives the food its usual shelf life.
+export function DateSheet({ item, today, onSave, onClose, step, onSkip, skipDays }) {
   const { t, name } = useLang();
   const [date, setDate] = useState('');
   const quick = [
@@ -112,6 +113,7 @@ export function DateSheet({ item, today, onSave, onClose }) {
   const past = date && daysLeft(date, today) < 0;
   return (
     <Sheet title={name(item)} onClose={onClose}>
+      {step && <p className="step">{step}</p>}
       <h2 className="sheet-title">{name(item)}</h2>
       <p className="sub">{t('date.sub')}</p>
       <label className="field">
@@ -130,7 +132,15 @@ export function DateSheet({ item, today, onSave, onClose }) {
         <button className="btn primary block" disabled={!date} onClick={() => onSave(date)}>
           {t('date.add')}
         </button>
-        {!date && <p className="hint">{t('date.hint')}</p>}
+        {!date && !onSkip && <p className="hint">{t('date.hint')}</p>}
+        {onSkip && (
+          <>
+            <button className="btn block" onClick={onSkip}>
+              {t('shop.skip')}
+            </button>
+            <p className="hint">{t('shop.skipHint', { n: skipDays })}</p>
+          </>
+        )}
       </div>
     </Sheet>
   );
@@ -138,10 +148,11 @@ export function DateSheet({ item, today, onSave, onClose }) {
 
 /* ---------- fresh or frozen ---------- */
 
-export function FrozenSheet({ item, onPick, onClose }) {
+export function FrozenSheet({ item, onPick, onClose, step }) {
   const { t, name } = useLang();
   return (
     <Sheet title={name(item)} onClose={onClose}>
+      {step && <p className="step">{step}</p>}
       <h2 className="sheet-title">{name(item)}</h2>
       <p className="sub">{t('frozen.sub')}</p>
       <div className="stack" style={{ marginTop: 20 }}>

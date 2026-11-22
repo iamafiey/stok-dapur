@@ -3,11 +3,11 @@ import { GoodMark, Icon, InstallHint, Sheet } from './ui.jsx';
 import { WeekStrip, useDayLabel } from './plan.jsx';
 import { Cover, EmptyArt, FoodTile, Blob } from './Art.jsx';
 import { useLang } from './lang.jsx';
-import { DOW, GROUP_ORDER, SEED_TEXT } from './i18n.js';
+import { DOW, GROUP_ORDER, SEED_TEXT, keyFromName } from './i18n.js';
 import {
   activeBatches, agoLabel, BUCKETS, cookableNow, cookedLabel, countInStock, dayMap, daysLeft, fmtDate, fmtMonthYear,
   isOnToBuy, lastCooked, sourceLine, needToBuy, planFor, recipeBucket, leftLabel, leftTone, libraryView, mainKeys, monthGrid, oneShort, recipeMatch, toBuyList,
-  useFirst, wasteSummary,
+  useFirst, wasteSummary, basketList, inBasket,
 } from './logic.js';
 
 /* ======================= My Stock ======================= */
@@ -257,122 +257,157 @@ function JumpBar({ sections, prefix = 'sec-' }) {
   );
 }
 
-export function SenaraiScreen({ state, today, onTick, onEditItem, onBuyOneOff, onRemoveBuy, onBuyPlanned }) {
+// Shop: what to buy, by category in shop order. Ticking puts a thing in the basket;
+// Done shopping puts the whole basket into stock at once.
+export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveBuy, onDone }) {
   const { t, name, lang, rv } = useLang();
   const day = useDayLabel(today);
   const planLabels = (uses) => uses.map((u) => t('plan.forDay', { day: day.short(u.iso), title: rv(u.recipe).title }));
-  const [flash, setFlash] = useState(null);
-  const tick = (item) => {
-    // Only flash when it goes straight into stock. Items that ask for a date or
-    // fresh/frozen first aren't in stock yet, so no tick until they are.
-    if (!item.hasExpiry && !item.frozenDays) {
-      setFlash(item.id);
-      setTimeout(() => setFlash((f) => (f === item.id ? null : f)), 450);
-    }
-    onTick(item);
-  };
+  const [usualOpen, setUsualOpen] = useState(false);
+  const [said, setSaid] = useState(''); // for screen readers: the row just moved
   const need = needToBuy(state, today);
-  const needIds = new Set([...need.items, ...need.soon].map((x) => x.item.id));
-  const groups = GROUP_ORDER
-    .map((g) => [g, state.items.filter((i) => !needIds.has(i.id) && (GROUP_ORDER.includes(i.group) ? i.group : 'lain') === g)])
-    .filter(([, l]) => l.length);
-  const needCount = need.items.length + need.extras.length + need.planExtras.length;
+  const basket = basketList(state);
+  const out = (id) => !inBasket(state, id);
+  const toggle = (entry, label) => {
+    setSaid(t(inBasket(state, entry.id) ? 'shop.removed' : 'shop.added', { name: label }));
+    onToggle(entry);
+  };
+  const statusOf = (x) =>
+    x.reason === 'out' ? t('need.out') : x.reason === 'plan' ? t('need.plan') : t('list.inStock', { n: countInStock(state, x.item.id) });
 
-  const row = (item, extra, wanted = !!extra) => {
-    const n = countInStock(state, item.id);
-    return (
-      <div key={item.id} className={`card tickrow ${wanted ? 'wanted' : ''}`}>
-        <button
-          className={`tick ${flash === item.id ? 'flash' : ''}`}
-          aria-label={t('list.bought', { name: name(item) })}
-          onClick={() => tick(item)}
-        >
-          <Icon name="check" size={26} stroke={3} />
-        </button>
-        <FoodTile entry={item} size={40} />
-        <span className="body">
-          <span className="name">{name(item)}</span>
-          <span className="count">
-            {extra ? extra.status : n > 0 ? t('list.inStock', { n }) : t('list.none')}
-            {item.hasExpiry ? ` · ${t('list.needsDate')}` : ''}
-          </span>
-          {extra && extra.forTitles && extra.forTitles.length > 0 && <span className="count for">{t('buy.for', { title: extra.forTitles.join(', ') })}</span>}
-        </span>
-        <button className="edit-btn" aria-label={t('list.edit', { name: name(item) })} onClick={() => onEditItem(item.id)}>
+  // One row shape for usual items and extras alike.
+  const row = ({ id, entry, label, tile, status, forLine, wanted, edit, remove }) => (
+    <div key={id} className={`card tickrow ${wanted ? 'wanted' : ''}`}>
+      <button className="tick" aria-label={t('list.bought', { name: label })} onClick={() => toggle(entry, label)}>
+        <Icon name="check" size={26} stroke={3} />
+      </button>
+      <FoodTile entry={tile} size={40} />
+      <span className="body">
+        <span className="name">{label}</span>
+        {status && <span className="count">{status}</span>}
+        {forLine && <span className="count for">{forLine}</span>}
+      </span>
+      {edit && (
+        <button className="edit-btn" aria-label={t('list.edit', { name: label })} onClick={edit}>
           <Icon name="pencil" size={20} />
         </button>
+      )}
+      {remove && (
+        <button className="edit-btn" aria-label={t('buy.remove', { name: label })} title={t('buy.removeTip')} onClick={remove}>
+          <Icon name="x" size={20} />
+        </button>
+      )}
+    </div>
+  );
+  const itemRow = (item, status, forTitles = [], wanted = false) =>
+    row({
+      id: item.id,
+      entry: { id: item.id, itemId: item.id },
+      label: name(item),
+      tile: item,
+      status: `${status}${item.hasExpiry ? ` · ${t('list.needsDate')}` : ''}`,
+      forLine: forTitles.length ? t('buy.for', { title: forTitles.join(', ') }) : '',
+      wanted,
+      edit: () => onEditItem(item.id),
+    });
+
+  // Need to buy, grouped by category in shop order.
+  const needRows = [
+    ...need.items.filter((x) => out(x.item.id)).map((x) => ({
+      group: x.item.group,
+      el: itemRow(x.item, statusOf(x), [...x.forTitles, ...planLabels(x.planned)], true),
+    })),
+    ...need.extras.filter((e) => out(e.id)).map((e) => ({
+      group: e.group,
+      el: row({
+        id: e.id,
+        entry: { id: e.id, name: name(e), note: t('buy.note', { titles: e.recipeTitle }) },
+        label: name(e),
+        tile: e,
+        forLine: t('buy.for', { title: e.recipeTitle }),
+        wanted: true,
+        remove: () => onRemoveBuy(e),
+      }),
+    })),
+    ...need.planExtras.filter((e) => out(e.id)).map((e) => ({
+      group: e.group,
+      el: row({
+        id: e.id,
+        entry: { id: e.id, name: name(e), note: t('buy.note', { titles: planLabels(e.planned).join(', ') }) },
+        label: name(e),
+        tile: e,
+        forLine: t('buy.for', { title: planLabels(e.planned).join(', ') }),
+        wanted: true,
+      }),
+    })),
+  ];
+  const groupKey = (g) => (GROUP_ORDER.includes(g) ? g : 'lain');
+  const needGroups = GROUP_ORDER.map((g) => [g, needRows.filter((r) => groupKey(r.group) === g)]).filter(([, l]) => l.length);
+  const soon = need.soon.filter((x) => out(x.item.id));
+  const shownIds = new Set([...need.items, ...need.soon].map((x) => x.item.id));
+  const usual = state.items.filter((i) => !shownIds.has(i.id) && out(i.id));
+  const usualGroups = GROUP_ORDER.map((g) => [g, usual.filter((i) => groupKey(i.group) === g)]).filter(([, l]) => l.length);
+
+  // What's in the basket: struck through, tap the tick to take it back out.
+  const basketRow = (e) => {
+    const item = e.itemId && state.items.find((i) => i.id === e.itemId);
+    if (e.itemId && !item) return null;
+    const label = item ? name(item) : e.name;
+    return (
+      <div key={e.id} className="card tickrow in-basket">
+        <button className="tick on" aria-label={t('shop.out', { name: label })} onClick={() => toggle(e, label)}>
+          <Icon name="check" size={26} stroke={3} />
+        </button>
+        <FoodTile entry={item || { name: e.name, key: keyFromName(e.name), group: 'lain' }} size={40} />
+        <span className="body">
+          <span className="name">{label}</span>
+        </span>
       </div>
     );
   };
-
-  const statusOf = (x) =>
-    x.reason === 'out'
-        ? t('need.out')
-        : x.reason === 'plan'
-          ? t('need.plan')
-          : t('list.inStock', { n: countInStock(state, x.item.id) });
 
   return (
     <>
       <h1 className="title">{t('list.title')}</h1>
       {/* Starter items are there from day one, so "learned" means you've ticked something. */}
       {!state.batches.some((b) => b.itemId && !b.sample) && <p className="sub">{t('list.sub')}</p>}
+      <p className="sr-only" role="status">{said}</p>
 
       <JumpBar
         sections={[
-          ...(needCount > 0 ? [{ id: 'need', label: t('need.title'), n: needCount, hot: true }] : []),
-          ...(need.soon.length > 0 ? [{ id: 'soon', label: t('need.soon'), n: need.soon.length }] : []),
-          ...groups.map(([g, list]) => ({ id: g, label: t(`group.${g}`), n: list.length })),
+          ...needGroups.map(([g, l]) => ({ id: `need-${g}`, label: t(`group.${g}`), n: l.length, hot: true })),
+          ...(soon.length ? [{ id: 'soon', label: t('need.soon'), n: soon.length }] : []),
+          ...(usual.length ? [{ id: 'usual', label: t('shop.usual'), n: usual.length }] : []),
+          ...(basket.length ? [{ id: 'basket', label: t('shop.basket'), n: basket.length }] : []),
         ]}
       />
 
-      {needCount > 0 && (
-        <section id="sec-need" className="jump-target" aria-label={t('need.title')}>
+      {needRows.length > 0 ? (
+        <section aria-label={t('need.title')}>
           <h2 className="group-title need-title">
-            {t('need.title')} <small>{needCount}</small>
+            {t('need.title')} <small>{needRows.length}</small>
           </h2>
-          <div className="list">
-            {need.items.map((x) => row(x.item, { status: statusOf(x), forTitles: [...x.forTitles, ...planLabels(x.planned)] }))}
-            {need.extras.map((e) => (
-              <div key={e.id} className="card tickrow wanted">
-                <button className="tick" aria-label={t('buy.bought', { name: name(e) })} onClick={() => onBuyOneOff(e)}>
-                  <Icon name="check" size={26} stroke={3} />
-                </button>
-                <FoodTile entry={e} size={40} />
-                <span className="body">
-                  <span className="name">{name(e)}</span>
-                  <span className="count for">{t('buy.for', { title: e.recipeTitle })}</span>
-                </span>
-                <button className="edit-btn" aria-label={t('buy.remove', { name: name(e) })} title={t('buy.removeTip')} onClick={() => onRemoveBuy(e)}>
-                  <Icon name="x" size={20} />
-                </button>
-              </div>
-            ))}
-            {need.planExtras.map((e) => (
-              <div key={e.id} className="card tickrow wanted">
-                <button className="tick" aria-label={t('buy.bought', { name: name(e) })} onClick={() => onBuyPlanned(e, planLabels(e.planned))}>
-                  <Icon name="check" size={26} stroke={3} />
-                </button>
-                <FoodTile entry={e} size={40} />
-                <span className="body">
-                  <span className="name">{name(e)}</span>
-                  <span className="count for">{t('buy.for', { title: planLabels(e.planned).join(', ') })}</span>
-                </span>
-              </div>
-            ))}
-          </div>
+          {needGroups.map(([g, list]) => (
+            <div key={g} id={`sec-need-${g}`} className="jump-target shop-cat">
+              <h3>{t(`group.${g}`)}</h3>
+              <div className="list">{list.map((r) => r.el)}</div>
+            </div>
+          ))}
         </section>
+      ) : (
+        <div className="empty">
+          <EmptyArt keys={['epal', 'roti', 'susu-segar']} />
+          <p>{t('shop.empty')}</p>
+        </div>
       )}
 
-      {need.soon.length > 0 && (
+      {soon.length > 0 && (
         <section id="sec-soon" className="jump-target" aria-label={t('need.soon')}>
           <h2 className="group-title">
-            {t('need.soon')} <small>{need.soon.length}</small>
+            {t('need.soon')} <small>{soon.length}</small>
           </h2>
           <div className="list">
-            {need.soon.map((x) =>
-              row(x.item, { status: `${t('list.inStock', { n: countInStock(state, x.item.id) })} · ${leftLabel(x.left, lang)}` }, false)
-            )}
+            {soon.map((x) => itemRow(x.item, `${t('list.inStock', { n: countInStock(state, x.item.id) })} · ${leftLabel(x.left, lang)}`))}
           </div>
         </section>
       )}
@@ -384,12 +419,45 @@ export function SenaraiScreen({ state, today, onTick, onEditItem, onBuyOneOff, o
         </div>
       )}
 
-      {groups.map(([g, list]) => (
-        <section key={g} id={`sec-${g}`} className="jump-target" aria-label={t(`group.${g}`)}>
-          <h2 className="group-title">{t(`group.${g}`)}</h2>
-          <div className="list">{list.map((item) => row(item, null))}</div>
+      {usual.length > 0 && (
+        <section id="sec-usual" className="jump-target" aria-label={t('shop.usual')}>
+          <button className="sgroup-head" aria-expanded={usualOpen} onClick={() => setUsualOpen((o) => !o)}>
+            <span>
+              {t('shop.usual')} <span className="count">{usual.length}</span>
+            </span>
+            <Icon name={usualOpen ? 'up' : 'down'} size={20} />
+          </button>
+          {usualOpen &&
+            usualGroups.map(([g, list]) => (
+              <div key={g} className="shop-cat">
+                <h3>{t(`group.${g}`)}</h3>
+                <div className="list">
+                  {list.map((item) => {
+                    const n = countInStock(state, item.id);
+                    return itemRow(item, n > 0 ? t('list.inStock', { n }) : t('list.none'));
+                  })}
+                </div>
+              </div>
+            ))}
         </section>
-      ))}
+      )}
+
+      {basket.length > 0 && (
+        <>
+          <section id="sec-basket" className="jump-target" aria-label={t('shop.basket')}>
+            <h2 className="group-title">
+              {t('shop.basket')} <small>{basket.length}</small>
+            </h2>
+            <div className="list">{basket.map(basketRow)}</div>
+          </section>
+          <div className="done-space" aria-hidden="true" />
+          <div className="done-bar">
+            <button className="btn primary block" onClick={onDone}>
+              <Icon name="check" size={20} stroke={2.5} /> {t('shop.done', { n: basket.length })}
+            </button>
+          </div>
+        </>
+      )}
     </>
   );
 }

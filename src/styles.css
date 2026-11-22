@@ -680,3 +680,19 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .empty p.sub { font-family: var(--body); font-size: var(--fs-meta); font-weight: 400; color: var(--sage); }
 .ing2 .n::first-letter { text-transform: uppercase; }
 .ing2 li.miss .buy-btn { grid-column: 2 / -1; justify-self: start; margin: 6px 0 4px; }
+
+/* ---------- Shop: categories, basket, Done shopping ---------- */
+.shop-cat h3 { margin: 18px 0 8px; font-family: var(--body); font-size: var(--fs-meta); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--sage); }
+.need-title + .shop-cat h3 { margin-top: 4px; }
+#sec-usual .shop-cat:first-of-type h3 { margin-top: 8px; }
+.tick.on { background: var(--green); }
+.tick.on svg { opacity: 1; color: #fff; }
+.in-basket .name { text-decoration: line-through; text-decoration-thickness: 1.5px; color: var(--sage); }
+.in-basket .tile { opacity: .7; }
+.done-space { height: 76px; }
+.done-bar { position: fixed; left: 50%; transform: translateX(-50%); z-index: 25; width: calc(100% - 32px); max-width: 398px;
+  bottom: calc(var(--bar-h) + 12px + env(safe-area-inset-bottom)); }
+.done-bar .btn { min-height: 52px; box-shadow: 0 8px 20px -6px rgba(23, 59, 40, 0.45); }
+.step { margin: 0 52px 2px 0; font-size: var(--fs-meta); font-weight: 600; color: var(--sage); }
+.app:has(.done-bar) .toast { bottom: calc(var(--bar-h) + 76px + env(safe-area-inset-bottom)); }
+.empty + section, .empty + .card { margin-top: 28px; padding-top: 8px; border-top: 1px solid var(--line); }

@@ -711,5 +711,7 @@ test('reminders: one event per expiry day at 9:00 the day before, skipping froze
   assert.match(ics, /DTSTART:20261125T090000\r\n/);
   assert.match(ics, /SUMMARY:Use soon: bayam\\, kangkung\r\n/);
   assert.match(ics, /DTSTAMP:20261122T010203Z/);
+  const odd = remindersIcs(days.slice(0, 1), () => 'a\\b; c', () => '');
+  assert.match(odd, /SUMMARY:a\\\\b\\; c\r\n/);
   assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r\n'));
 });

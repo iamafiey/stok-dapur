@@ -257,13 +257,6 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .fact { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 6px 12px; font-size: var(--fs-meta); font-weight: 500; }
 .sec { margin-top: 24px; }
 .sec h3 { font-family: var(--display); font-weight: 600; font-size: var(--fs-h2); margin: 0 0 8px; color: var(--green); letter-spacing: -0.01em; }
-.ing { list-style: none; padding: 0; margin: 0; }
-.ing li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-weight: 600; }
-.ing li.miss { color: var(--orange-ink); }
-.ing .mark { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #fff; font-size: 13px; }
-.ing li.miss .mark { background: transparent; border: 2px dashed var(--orange-ink); color: var(--orange-ink); }
-.ing li.basic { font-weight: 500; }
-.ing li.basic .mark { background: transparent; border: 2px solid var(--sage); color: transparent; }
 .steps { padding-left: 22px; margin: 0; }
 .steps li { padding: 5px 0; }
 .rcard { width: 100%; text-align: left; display: block; }
@@ -428,7 +421,6 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .buy-btn { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin-right: 10px; padding: 0 12px;
   border-radius: 999px; border: 2px solid var(--green); background: transparent; color: var(--green); font: inherit; font-weight: 700; font-size: 13px; }
 .buy-btn.on { border-color: transparent; background: var(--peach, #fde3cf); color: var(--green); opacity: 1; }
-.ing .buy-btn { margin-right: 0; min-height: 36px; }
 .tickrow.wanted { border-color: var(--orange); box-shadow: inset 4px 0 0 var(--orange); }
 .tickrow .count.for { display: block; color: var(--sage); font-weight: 500; }
 .kchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -589,7 +581,6 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .wthumb { position: absolute; top: 26px; right: 9px; width: 24px; height: 24px; border-radius: 8px; } /* beside the date, clear of the day name and the title */
 
 /* recipe sheet and form */
-.sheet-cover { width: 100%; aspect-ratio: 4 / 3; border-radius: 20px; margin-top: 14px; }
 .form-cover { width: 128px; aspect-ratio: 4 / 3; border-radius: 14px; margin-top: 8px; }
 .cover-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .cover-btns .btn { font-weight: 700; }

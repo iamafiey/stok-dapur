@@ -933,7 +933,7 @@ export function reminderDays(batches, today) {
   return Object.keys(days).sort().map((date) => ({ date, batches: days[date] }));
 }
 
-const icsText = (s) => String(s).replace(/[\;,]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
+const icsText = (s) => String(s).replace(/[\\;,]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
 
 // title/body take a day's batches. Times are floating (phone's local time). The UID is stable,
 // so adding the same trip twice updates the events instead of doubling them.

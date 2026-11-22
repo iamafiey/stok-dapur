@@ -144,19 +144,20 @@ export function InstallHint() {
 }
 
 // Hand the phone's calendar a file of reminders for these batches. Nothing leaves the phone.
-// iOS opens a .ics link straight into "Add to Calendar"; elsewhere it downloads.
+// iOS opens a .ics link into "Add to Calendar"; elsewhere it downloads. On iOS it opens in a new view
+// (Safari sheet with Done), so the home-screen app is never navigated away with no Back button.
+// A data: URL, not a blob: URL, because that new view can't read the app's blobs.
 // ponytail: iOS home-screen mode untested on a real phone; fall back to navigator.share({ files }) if it won't open.
 export function remindInCalendar(batches, today, t, name) {
   const days = reminderDays(batches, today);
   if (!days.length) return;
   const list = (bs) => bs.map(name).join(', ');
   const ics = remindersIcs(days, (bs) => t('remind.title', { list: list(bs) }), () => t('remind.body'));
-  const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
   const a = document.createElement('a');
-  a.href = url;
-  if (!/iP(hone|ad|od)/.test(navigator.userAgent)) a.download = 'stok-dapur-reminders.ics';
+  a.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+  if (/iP(hone|ad|od)/.test(navigator.userAgent)) a.target = '_blank';
+  else a.download = 'stok-dapur-reminders.ics';
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

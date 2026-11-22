@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GoodMark, Icon, InstallHint, Sheet } from './ui.jsx';
 import { WeekStrip, useDayLabel } from './plan.jsx';
-import { Cover, FoodTile, FridgeTile, Blob } from './Art.jsx';
+import { Cover, EmptyArt, FoodTile, Blob } from './Art.jsx';
 import { useLang } from './lang.jsx';
 import { DOW, GROUP_ORDER, SEED_TEXT } from './i18n.js';
 import {
@@ -91,7 +91,6 @@ export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecip
   const cook = cookAll.slice(0, 2);
   const short = oneShort(state, 2);
   const todays = planFor(state, today);
-  const bucketOf = (r) => recipeBucket(recipeMatch(r, state));
   const hasSample = state.batches.some((b) => b.sample);
 
   return (
@@ -102,7 +101,7 @@ export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecip
 
       {stock.length === 0 ? (
         <div className="empty">
-          <FridgeTile />
+          <EmptyArt keys={['lobak-merah', 'bayam', 'telur']} />
           <p>{t('stock.empty.title')}</p>
           <p className="sub" style={{ marginTop: 6 }}>{t('stock.empty.sub')}</p>
           <div className="stack" style={{ marginTop: 22 }}>
@@ -150,12 +149,19 @@ export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecip
 
           {todays.length > 0 && (
             <>
-              <h2 className="h2">{t('plan.todayTitle')}</h2>
-              <div className="list">
-                {todays.map((raw) => (
-                  <RecipeCard key={raw.id} row={{ recipe: raw, match: recipeMatch(raw, state), bucket: bucketOf(raw) }} state={state} today={today} onOpen={onOpenRecipe} onAddToBuy={onAddToBuy} />
-                ))}
-              </div>
+              {todays.map((raw) => {
+                const r = rv(raw);
+                return (
+                  // Feature card: cover across the top, a cream card over its bottom third.
+                  <button key={r.id} className="feature" onClick={() => onOpenRecipe(r.id)}>
+                    <Cover recipe={r} className="feature-cover" />
+                    <span className="feature-card">
+                      <span className="feature-label">{t('plan.today')}</span>
+                      <span className="feature-title">{r.title}</span>
+                    </span>
+                  </button>
+                );
+              })}
             </>
           )}
 
@@ -580,9 +586,13 @@ export function ResipiScreen({ state, today, onOpen, onNew, onAddToBuy, onOpenDa
       )}
 
       {state.recipes.length === 0 ? (
-        <div className="card" style={{ marginTop: 16 }}>
-          <b>{t('rc.emptyTitle')}</b>
-          <p className="small" style={{ margin: '4px 0 0' }}>{t('rc.emptyOther')}</p>
+        <div className="empty">
+          <EmptyArt keys={['cili', 'ayam', 'bawang-putih']} />
+          <p>{t('rc.emptyTitle')}</p>
+          <p className="sub" style={{ marginTop: 6 }}>{t('rc.emptyOther')}</p>
+          <div className="stack" style={{ marginTop: 22 }}>
+            <button className="btn primary block" onClick={onNew}>{t('rc.new')}</button>
+          </div>
         </div>
       ) : total === 0 ? (
         <div className="card" style={{ marginTop: 16 }}>

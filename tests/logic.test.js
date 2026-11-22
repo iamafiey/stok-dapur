@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  splitQty,
   addDays, addMonths, daysLeft, fmtDate, leftLabel, leftTone, monthGrid,
   addBatch, addOneOff, closeBatch, saveItem, sweep, useFirst, activeBatches,
   recipeMatch, recipesForItem, cookableNow, saveRecipe, setRecipeStatus,
@@ -631,4 +632,21 @@ test('storage tip shows on the first two buys of a food only', () => {
   assert.equal(tipForPurchase(k.state, k.batch), STORAGE_TIPS.kangkung, 'sample data does not count');
   const kicap = addOneOff(seedState(), { name: 'Kicap', today: T });
   assert.equal(tipForPurchase(kicap.state, kicap.batch), null, 'no tip, nothing shown');
+});
+
+test('splitQty puts a leading amount in its own column and leaves the rest alone', () => {
+  const q = (l) => { const r = splitQty(l); return [r.qty, r.rest]; };
+  assert.deepEqual(q('3 ulas bawang putih'), ['3 ulas', 'bawang putih']);
+  assert.deepEqual(q('1 inci halia'), ['1 inci', 'halia']);
+  assert.deepEqual(q('½ biji bawang besar'), ['½ biji', 'bawang besar']);
+  assert.deepEqual(q('2 sudu besar kicap'), ['2 sudu besar', 'kicap']);
+  assert.deepEqual(q('250 g beras'), ['250 g', 'beras']);
+  assert.deepEqual(q('250g beras'), ['250g', 'beras']);
+  assert.deepEqual(q('250 gram daging'), ['250 gram', 'daging']);
+  assert.deepEqual(q('1-2 biji cili'), ['1-2 biji', 'cili']);
+  assert.deepEqual(q('2 telur'), ['2', 'telur']);
+  assert.deepEqual(q('1 ladle stock'), ['1', 'ladle stock']);
+  assert.deepEqual(q('Bayam'), ['', 'Bayam']);
+  assert.deepEqual(q('Garam secukup rasa'), ['', 'Garam secukup rasa']);
+  assert.deepEqual(q('7up'), ['', '7up']);
 });

@@ -69,7 +69,7 @@ export function LangToggle() {
 }
 
 // Bottom sheet. Esc or tapping outside closes it, focus goes in and comes back out.
-export function Sheet({ title, onClose, children }) {
+export function Sheet({ title, onClose, children, className = '' }) {
   const { t } = useLang();
   const ref = useRef(null);
   useEffect(() => {
@@ -97,7 +97,7 @@ export function Sheet({ title, onClose, children }) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
+      <div className={`sheet ${className}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
         <button className="x" aria-label={t('sheet.close')} onClick={onClose}>
           <Icon name="x" />
         </button>

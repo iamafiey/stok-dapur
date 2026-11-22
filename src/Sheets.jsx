@@ -7,7 +7,7 @@ import { GROUP_ORDER, STORAGE_TIPS } from './i18n.js';
 import { useLang } from './lang.jsx';
 import {
   addMonths, batchesForMains, cookedLabel, daysLeft, fmtDate, fmtDateYear, guessKind, isOnToBuy, leftLabel, leftTone,
-  recipesForItem, guessFood, canFreeze, safeLink, inStock, uid, cleanMinutes,
+  recipesForItem, guessFood, canFreeze, safeLink, inStock, uid, cleanMinutes, recipeMatch, splitQty,
 } from './logic.js';
 
 /* ---------- small pieces ---------- */
@@ -384,15 +384,24 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
   const basics = recipe.ingredients.filter((i) => i.kind === 'basic');
   const good = recipe.status === 'good';
   const [statusOpen, setStatusOpen] = useState(false);
+  const missing = recipeMatch(recipe, state).mainsMissing;
+  // Amount column: the amount comes from the line as typed ("3 ulas bawang putih"),
+  // the name from the food list when there's a match, so it still switches language.
+  const ingLine = (i) => {
+    const typed = splitQty(i.name);
+    return { qty: typed.qty, rest: i.key ? name(i) : typed.rest };
+  };
   return (
-    <Sheet title={recipe.title} onClose={onClose}>
+    <Sheet title={recipe.title} onClose={onClose} className="has-cover">
+      <Cover recipe={recipe} className="rs-cover" />
       <button className="sheet-icon edit" aria-label={t('rs.editAria', { name: recipe.title })} onClick={() => onEdit(recipe.id)}>
         <Icon name="pencil" size={22} />
       </button>
-      <h2 className="sheet-title with-2">{recipe.title}</h2>
-      <div className="facts">
+      <h2 className="rs-title">{recipe.title}</h2>
+      <div className="rs-facts">
+        {recipe.minutes ? <span>{t('rc.min', { n: recipe.minutes })}</span> : null}
         <button
-          className={`chip status-chip ${good ? 'good' : 'untried'}`}
+          className="rs-status"
           aria-expanded={statusOpen}
           aria-label={t('rs.statusAria', { status: good ? t('recipe.good') : t('recipe.untried') })}
           onClick={() => setStatusOpen(!statusOpen)}
@@ -400,7 +409,11 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
           {good ? t('recipe.good') : t('recipe.untried')}
           <Icon name={statusOpen ? 'up' : 'down'} size={14} stroke={2.5} />
         </button>
-        {recipe.minutes ? <span className="chip">{t('rc.min', { n: recipe.minutes })}</span> : null}
+        {mains.length > 0 && (
+          <span className={missing.length ? 'miss' : 'ok'}>
+            {missing.length ? t('rc.needOnly', { list: missing.map(name).join(', ') }) : t('rc.allInStock')}
+          </span>
+        )}
       </div>
       {statusOpen && (
         <div className="status-pop">
@@ -415,16 +428,14 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
           </button>
         </div>
       )}
-      <Cover recipe={recipe} className="sheet-cover" />
-      <CoverPicker cover={recipe.cover} link={recipe.link} onChange={(id) => onCover(recipe.id, id)} />
       {cooked.length > 0 && (
-        <p className="small" style={{ margin: '8px 0 0' }}>
+        <p className="small rs-center" style={{ margin: '4px 0 0' }}>
           {t('rs.timesCooked', { n: cooked.length })} {t('rs.lastCooked', { when: cookedLabel(cooked[cooked.length - 1], today, lang) })}
         </p>
       )}
 
       {link && (
-        <p style={{ margin: '12px 0 0' }}>
+        <p className="rs-center" style={{ margin: '12px 0 0' }}>
           <a className="btn small-btn" href={link} target="_blank" rel="noopener noreferrer">
             <Icon name="link" size={18} /> {t('rs.open', { host })}
           </a>
@@ -433,18 +444,21 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
 
       <div className="sec">
         <h3>{t('rs.mains')}</h3>
-        <ul className="ing">
+        <ul className="ing2">
           {mains.map((i, idx) => {
             const have = inStock(i, state);
             const onList = !have && isOnToBuy(state, i, recipe.id);
+            const { qty, rest } = ingLine(i);
             return (
               <li key={idx} className={have ? '' : 'miss'}>
-                <span className="mark" aria-hidden="true">{have ? <Icon name="check" size={14} stroke={3} /> : ''}</span>
-                <span style={{ flex: 1 }}>
-                  {name(i)}
+                <span className="q">{qty}</span>
+                <span className="n">
+                  {rest}
                   <span className="small"> · {have ? t('rs.have') : t('rs.miss')}</span>
                 </span>
-                {!have && (
+                {have ? (
+                  <span className="mark" aria-hidden="true"><Icon name="check" size={14} stroke={3} /></span>
+                ) : (
                   <button
                     className={`buy-btn ${onList ? 'on' : ''}`}
                     disabled={onList}
@@ -464,13 +478,16 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
       {basics.length > 0 && (
         <div className="sec">
           <h3>{t('rs.check')}</h3>
-          <ul className="ing">
-            {basics.map((i, idx) => (
-              <li key={idx} className="basic">
-                <span className="mark" aria-hidden="true" />
-                <span>{name(i)}</span>
-              </li>
-            ))}
+          <ul className="ing2">
+            {basics.map((i, idx) => {
+              const { qty, rest } = ingLine(i);
+              return (
+                <li key={idx} className="basic">
+                  <span className="q">{qty}</span>
+                  <span className="n">{rest}</span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
@@ -488,6 +505,11 @@ export function RecipeSheet({ recipe, state, today, onStatus, onNote, onEdit, on
             {t('rs.noSteps')} {link ? t('rs.noStepsLink') : t('rs.noStepsEdit')}
           </p>
         )}
+      </div>
+
+      <div className="sec">
+        <h3>{t('cover.label')}</h3>
+        <CoverPicker cover={recipe.cover} link={recipe.link} onChange={(id) => onCover(recipe.id, id)} />
       </div>
 
       <label className="field">

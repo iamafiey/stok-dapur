@@ -189,6 +189,21 @@ export function tipForPurchase(state, batch) {
   return buys <= 2 ? tip : null;
 }
 
+// "3 ulas bawang putih" -> { qty: '3 ulas', rest: 'bawang putih' }, for the recipe sheet's two columns.
+// Display only: stored ingredients never change. Lines without a leading amount come back as rest.
+const QTY_UNITS = [
+  'sudu besar', 'sudu kecil', 'sudu teh', 'sudu', 'cawan', 'ulas', 'inci', 'biji', 'batang', 'helai', 'keping', 'ekor', 'ikat',
+  'genggam', 'tangkai', 'ruas', 'paket', 'tin', 'sdb', 'sdk', 'kg', 'g', 'gm', 'gram', 'ml', 'l', 'liter',
+  'tbsp', 'tsp', 'cups?', 'cloves?', 'inch(?:es)?', 'pieces?', 'pcs', 'stalks?', 'sprigs?', 'cans?', 'packets?', 'handfuls?', 'slices?',
+];
+const NUM = String.raw`(?:\d+(?:[.,/]\d+)?\s*[½¼¾⅓⅔]?|[½¼¾⅓⅔])`;
+const QTY_RE = new RegExp(String.raw`^(${NUM}(?:\s*(?:-|–|to|hingga)\s*${NUM})?(?:\s*(?:${QTY_UNITS.join('|')})\b\.?)?)\s+(\S.*)$`, 'i');
+export function splitQty(line) {
+  const s = String(line || '').trim();
+  const m = s.match(QTY_RE);
+  return m ? { qty: m[1], rest: m[2] } : { qty: '', rest: s };
+}
+
 export function closeBatch(state, batchId, status, today) {
   return {
     ...state,

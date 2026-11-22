@@ -68,6 +68,17 @@ export function FoodTile({ entry, size = 44 }) {
   );
 }
 
+// Empty states: three of her stickers overlapping on a soft peach circle. Decorative.
+export function EmptyArt({ keys }) {
+  return (
+    <span className="empty-art" aria-hidden="true">
+      {keys.map((k) => (
+        <img key={k} src={`${import.meta.env.BASE_URL}food/${k}.webp`} alt="" decoding="async" />
+      ))}
+    </span>
+  );
+}
+
 export function FridgeTile() {
   return (
     <span className="tile big g-sayur" aria-hidden="true">

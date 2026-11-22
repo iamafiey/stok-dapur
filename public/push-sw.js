@@ -5,7 +5,7 @@ const local = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 
 self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
-      let words = { title: 'Stok Dapur', body: 'Something expires tomorrow. Open Stok Dapur to see what.', days: {} };
+      let words = { body: 'Something expires tomorrow. Open Stok Dapur to see what.', days: {} };
       try {
         const saved = await (await caches.open('stok-push')).match('/push-text');
         if (saved) words = await saved.json();
@@ -13,7 +13,7 @@ self.addEventListener('push', (event) => {
         /* show the plain words */
       }
       // iPhone requires every push to show something, so there is always a notification.
-      await self.registration.showNotification(words.title, {
+      await self.registration.showNotification('Stok Dapur', {
         body: words.days[local(new Date())] || words.body,
         icon: '/icon-192.png',
         tag: 'expiry',

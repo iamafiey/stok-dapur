@@ -174,3 +174,31 @@ export function remindInCalendar(batches, today, t, name) {
   a.click();
   a.remove();
 }
+
+// TEMPORARY: which way opens "Add to Calendar" from the iPhone home-screen app? Remove once known.
+export function CalendarTest() {
+  const [msg, setMsg] = useState('');
+  const url = '/api/ics?test=1';
+  const share = async () => {
+    try {
+      const r = await fetch(url);
+      const file = new File([await r.text()], 'test-reminder.ics', { type: 'text/calendar' });
+      if (!navigator.canShare || !navigator.canShare({ files: [file] })) return setMsg('C: this phone can\'t share files.');
+      await navigator.share({ files: [file] });
+    } catch (e) {
+      setMsg('C: ' + (e && e.name));
+    }
+  };
+  const btn = { display: 'block', width: '100%', marginTop: 8, textAlign: 'center' };
+  return (
+    <div style={{ marginTop: 16, padding: 14, border: '1.5px dashed var(--sage)', borderRadius: 18 }}>
+      <b>Calendar test (temporary)</b>
+      <p className="small" style={{ margin: '4px 0 0' }}>Tap each once. Note which one shows Add to Calendar.</p>
+      <a className="btn" style={btn} href={url} target="_blank" rel="noopener">A: open in new view</a>
+      <a className="btn" style={btn} href={'x-safari-https://' + location.host + url}>B: open in Safari app</a>
+      <button className="btn" style={btn} onClick={share}>C: share sheet</button>
+      <a className="btn" style={btn} href={url}>D: open here (last: may need to close the app)</a>
+      {msg && <p className="small" role="status">{msg}</p>}
+    </div>
+  );
+}

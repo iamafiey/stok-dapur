@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Sheet, Icon, remindInCalendar } from './ui.jsx';
+import { Sheet, Icon, remindInCalendar, CalendarTest } from './ui.jsx';
 import { Cover, FoodTile } from './Art.jsx';
 import { fetchCover, putPhoto, shrink } from './photos.js';
 import { DateField } from './DateField.jsx';
@@ -324,6 +324,7 @@ export function BatchSheet({ state, batch, today, onNote, onUsed, onBinned, onFr
           <Icon name="bell" size={18} /> {t('remind.btn')}
         </button>
       )}
+      <CalendarTest />
       {STORAGE_TIPS[batch.key] && (
         <p className="keep-tip">
           <Icon name="leaf" size={18} />

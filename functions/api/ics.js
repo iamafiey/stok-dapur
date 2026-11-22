@@ -26,4 +26,11 @@ export async function onRequestPost({ request }) {
   });
 }
 
-export const onRequestGet = () => fail(405);
+// TEMPORARY (calendar test panel): GET ?test=1 returns a fixed dummy event, no user data.
+export function onRequestGet({ request }) {
+  if (!new URL(request.url).searchParams.has('test')) return fail(405);
+  const d = new Date(Date.now() + 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Stok Dapur//EN', 'BEGIN:VEVENT', `UID:test-${d}@stok-dapur`,
+    `DTSTAMP:${d}T000000Z`, `DTSTART:${d}T090000`, 'DURATION:PT15M', 'SUMMARY:Test reminder (Stok Dapur)', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  return new Response(ics, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="test-reminder.ics"', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' } });
+}

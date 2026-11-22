@@ -1,0 +1,118 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  IconCalendar, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
+  IconFridge, IconListCheck, IconPencil, IconAdjustmentsHorizontal, IconPlus, IconSearch, IconSnowflake, IconX,
+} from '@tabler/icons-react';
+import { LANGS } from './i18n.js';
+import { useLang } from './lang.jsx';
+
+// UI icons from Tabler Icons (MIT).
+const ICONS = {
+  x: IconX,
+  check: IconCheck,
+  pencil: IconPencil,
+  plus: IconPlus,
+  search: IconSearch,
+  filter: IconAdjustmentsHorizontal,
+  snow: IconSnowflake,
+  up: IconChevronUp,
+  down: IconChevronDown,
+  left: IconChevronLeft,
+  right: IconChevronRight,
+  stock: IconFridge,
+  list: IconListCheck,
+  book: IconChefHat,
+  cal: IconCalendar,
+  link: IconExternalLink,
+};
+
+export function Icon({ name, size = 24, stroke = 2 }) {
+  const C = ICONS[name];
+  return <C size={size} stroke={stroke} aria-hidden="true" />;
+}
+
+// EN | BM switch, top right of every screen.
+export function LangToggle() {
+  const { lang, setLang, t } = useLang();
+  const label = { en: 'EN', ms: 'BM' };
+  return (
+    <div className="lang" role="group" aria-label={t('lang.aria')}>
+      {LANGS.map((l) => (
+        <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)} lang={l === 'ms' ? 'ms' : 'en'}>
+          {label[l]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Bottom sheet. Esc or tapping outside closes it, focus goes in and comes back out.
+export function Sheet({ title, onClose, children }) {
+  const { t } = useLang();
+  const ref = useRef(null);
+  useEffect(() => {
+    const before = document.activeElement;
+    ref.current && ref.current.focus();
+    const onKey = (e) => {
+      // With a sheet stacked on a sheet, Esc only closes the top one.
+      const all = document.querySelectorAll('.backdrop');
+      if (e.key === 'Escape' && ref.current && ref.current.parentNode === all[all.length - 1]) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+      if (before && before.focus) before.focus();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div
+      className="backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
+        <button className="x" aria-label={t('sheet.close')} onClick={onClose}>
+          <Icon name="x" />
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// One-time nudge on phones: Safari can clear data for sites you don't visit,
+// but not for apps added to the Home Screen.
+const INSTALL_KEY = 'dapur-stok-install-hint';
+export function InstallHint() {
+  const { t } = useLang();
+  const [show, setShow] = useState(() => {
+    try {
+      const installed = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+      const phone = window.matchMedia('(pointer: coarse)').matches;
+      return phone && !installed && !localStorage.getItem(INSTALL_KEY);
+    } catch {
+      return false;
+    }
+  });
+  if (!show) return null;
+  const done = () => {
+    try {
+      localStorage.setItem(INSTALL_KEY, '1');
+    } catch {
+      /* nothing to do */
+    }
+    setShow(false);
+  };
+  return (
+    <div className="card install" role="note">
+      <b>{t('install.title')}</b>
+      <p className="small" style={{ margin: '4px 0 10px' }}>{t('install.body')}</p>
+      <button className="btn small-btn" onClick={done}>{t('install.ok')}</button>
+    </div>
+  );
+}

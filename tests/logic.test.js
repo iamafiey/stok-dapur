@@ -1,0 +1,520 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addDays, addMonths, daysLeft, fmtDate, leftLabel, leftTone, monthGrid,
+  addBatch, addOneOff, closeBatch, saveItem, sweep, useFirst, activeBatches,
+  recipeMatch, recipesForItem, cookableNow, saveRecipe, setRecipeStatus,
+  wasteSummary, dayMap, safeLink, loadState, saveState, migrate, matches, STORAGE_KEY,
+  libraryView, recipeMatchesQuery, guessKind, findFood, addToBuy, settleToBuy, isOnToBuy, toBuyList,
+  logCooked, batchesForMains, oneShort, mainKeys, cookedLabel, needToBuy, freezeBatch, canFreeze,
+  planDays, weekdayIndex, planFor, addToPlan, removeFromPlan, prunePlan, planSuggestions, planNeeds,
+} from '../src/logic.js';
+import { STR, FOODS, SEED_TEXT, keyFromName, foodName, recipeView, makeT } from '../src/i18n.js';
+import { seedState, sampleBatches } from '../src/seed.js';
+
+const T = '2026-11-21';
+const item = (state, id) => state.items.find((i) => i.id === id);
+
+test('date helpers', () => {
+  assert.equal(addDays('2026-11-29', 3), '2026-12-02');
+  assert.equal(addDays('2026-12-30', 3), '2027-01-02');
+  assert.equal(addMonths('2026-08-31', 6), '2027-02-28');
+  assert.equal(daysLeft('2026-11-24', T), 3);
+  assert.equal(fmtDate('2026-11-21'), '21 Nov');
+  assert.equal(fmtDate('2026-08-03'), '3 Aug');
+  assert.equal(fmtDate('2026-08-03', 'ms'), '3 Ogo');
+});
+
+test('labels and tones', () => {
+  assert.equal(leftLabel(-2), 'Expired 2 days ago');
+  assert.equal(leftLabel(-1), 'Expired 1 day ago');
+  assert.equal(leftLabel(0), 'Today');
+  assert.equal(leftLabel(1), 'Tomorrow');
+  assert.equal(leftLabel(5), '5 days left');
+  assert.equal(leftLabel(240), '8 months left');
+  assert.equal(leftLabel(-2, 'ms'), 'Lepas 2 hari');
+  assert.equal(leftLabel(0, 'ms'), 'Hari ni');
+  assert.equal(leftLabel(1, 'ms'), 'Esok');
+  assert.equal(leftLabel(5, 'ms'), '5 hari lagi');
+  assert.equal(leftLabel(240, 'ms'), '8 bulan lagi');
+  assert.equal(leftTone(-1), 'lepas');
+  assert.equal(leftTone(2), 'cepat');
+  assert.equal(leftTone(3), 'ok');
+});
+
+test('ticking fresh item uses shelf-life default, frozen uses frozen days', () => {
+  let s = seedState();
+  let r = addBatch(s, item(s, 'i-bayam'), { today: T });
+  assert.equal(r.batch.expiresOn, addDays(T, 3));
+  r = addBatch(r.state, item(s, 'i-ayam'), { today: T, frozen: true });
+  assert.equal(r.batch.expiresOn, addDays(T, 90));
+  assert.equal(r.batch.frozen, true);
+  assert.equal(r.state.batches.length, 2);
+});
+
+test('same item twice makes two batches, oldest date first', () => {
+  let s = seedState();
+  s = addBatch(s, item(s, 'i-bayam'), { today: '2026-11-18' }).state;
+  s = addBatch(s, item(s, 'i-bayam'), { today: T }).state;
+  const list = activeBatches(s);
+  assert.equal(list.length, 2);
+  assert.ok(list[0].expiresOn < list[1].expiresOn);
+});
+
+test('expiry items need a date', () => {
+  const s = seedState();
+  const bad = addBatch(s, item(s, 'i-kicap'), { today: T });
+  assert.equal(bad.error, 'date');
+  assert.equal(bad.state.batches.length, 0);
+  const ok = addBatch(s, item(s, 'i-kicap'), { today: T, expiresOn: '2027-06-01' });
+  assert.equal(ok.batch.expiresOn, '2027-06-01');
+});
+
+test('one-off keeps its reason and defaults to 5 days', () => {
+  const s = seedState();
+  const r = addOneOff(s, { name: ' Labu ', note: 'Sup labu', today: T });
+  assert.equal(r.batch.name, 'Labu');
+  assert.equal(r.batch.expiresOn, addDays(T, 5));
+  assert.equal(r.batch.note, 'Sup labu');
+  assert.equal(addOneOff(s, { name: '  ', today: T }).error, 'name');
+});
+
+test('use-first picks 2 days or fewer, including past', () => {
+  const s = { ...seedState(), batches: sampleBatches(T) };
+  const keys = useFirst(s, T).map((b) => b.key);
+  assert.deepEqual(keys.sort(), ['ayam', 'bayam', 'kangkung']);
+});
+
+test('closing a batch records status and date; closed ones leave stock', () => {
+  let s = { ...seedState(), batches: sampleBatches(T) };
+  s = closeBatch(s, 's-bayam', 'used', T);
+  assert.equal(activeBatches(s).some((b) => b.id === 's-bayam'), false);
+  assert.equal(s.batches.find((b) => b.id === 's-bayam').closedOn, T);
+});
+
+test('sweep clears forgotten items as auto, never as binned', () => {
+  let s = seedState();
+  s = addBatch(s, item(s, 'i-bayam'), { today: '2026-11-10' }).state; // expires 13 Nov
+  const swept = sweep(s, T);
+  assert.equal(swept.batches[0].status, 'auto');
+  assert.equal(wasteSummary(swept, 2026, 10).binned, 0);
+  assert.equal(wasteSummary(swept, 2026, 10).auto, 1);
+  // not yet past the grace window
+  const keep = sweep(s, '2026-11-15');
+  assert.equal(keep.batches[0].status, 'have');
+  // unchanged state returns the same object (no needless re-render)
+  assert.equal(sweep(keep, '2026-11-15'), keep);
+});
+
+test('recipe match only counts main ingredients', () => {
+  let s = seedState();
+  s = addBatch(s, item(s, 'i-bayam'), { today: T }).state;
+  const bayamTelur = s.recipes.find((r) => r.id === 'r-bayam-telur');
+  let m = recipeMatch(bayamTelur, s);
+  assert.equal(m.complete, false);
+  assert.deepEqual(m.mainsMissing.map((i) => i.key), ['telur']);
+  assert.ok(m.basics.some((i) => i.key === 'bawang-putih'));
+  s = addBatch(s, item(s, 'i-telur'), { today: T }).state;
+  m = recipeMatch(bayamTelur, s);
+  assert.equal(m.complete, true);
+});
+
+test('ayam never matches bayam, but telur matches telur ayam', () => {
+  let s = seedState();
+  s = addBatch(s, item(s, 'i-bayam'), { today: T }).state;
+  const ayam = s.recipes.find((r) => r.id === 'r-ayam-kunyit');
+  assert.equal(recipeMatch(ayam, s).complete, false);
+  assert.equal(recipesForItem({ name: 'Bayam', key: 'bayam' }, s).some((x) => x.recipe.id === 'r-ayam-kunyit'), false);
+  s = addOneOff(s, { name: 'Telur ayam kampung', today: T }).state;
+  const dadar = { id: 'd', title: 'Dadar', ingredients: [{ name: 'Telur', key: 'telur', kind: 'main' }], steps: [], status: 'untried', link: '', note: '' };
+  assert.equal(recipeMatch(dadar, s).complete, true);
+});
+
+test('basics in the stock list never decide a match', () => {
+  // Brokoli recipe needs only brokoli as main; sos tiram is a basic.
+  let s = seedState();
+  s = addBatch(s, item(s, 'i-brokoli'), { today: T }).state;
+  const r = s.recipes.find((x) => x.id === 'r-brokoli-tiram');
+  assert.equal(recipeMatch(r, s).complete, true);
+});
+
+test('recipes for an item rank cooked-and-good first', () => {
+  let s = seedState();
+  s = saveRecipe(s, {
+    id: 'r-extra', title: 'Telur dadar', link: '', status: 'untried', note: '',
+    ingredients: [{ name: 'Telur', kind: 'main' }], steps: ['Goreng.'],
+  }).state;
+  s = saveRecipe(s, {
+    id: 'r-x2', title: 'Telur masak kicap', link: '', status: 'untried', note: '',
+    ingredients: [{ name: 'Telur', kind: 'main' }], steps: ['Masak.'],
+  }).state;
+  s = setRecipeStatus(s, 'r-x2', 'good', 'kurang manis');
+  const list = recipesForItem({ name: 'Eggs', key: 'telur' }, s);
+  assert.equal(list[0].recipe.id, 'r-x2');
+  assert.equal(list[0].recipe.note, 'kurang manis');
+});
+
+test('cookable now prefers recipes that use something to use first', () => {
+  let s = seedState();
+  s = addBatch(s, item(s, 'i-brokoli'), { today: T }).state; // 7 days
+  s = addBatch(s, item(s, 'i-bayam'), { today: addDays(T, -2) }).state; // 1 day left
+  s = addBatch(s, item(s, 'i-telur'), { today: T }).state;
+  const list = cookableNow(s, T);
+  assert.equal(list[0].recipe.id, 'r-bayam-telur');
+  assert.ok(list.every((x) => x.match.complete));
+});
+
+test('saving a recipe needs a title; no mains means it needs details', () => {
+  const s = seedState();
+  assert.equal(saveRecipe(s, { id: 'a', title: ' ', ingredients: [{ name: 'x', kind: 'main' }], steps: [] }).error, 'title');
+  assert.equal(saveRecipe(s, { id: 'a', title: 'T', ingredients: [{ name: 'garam', kind: 'basic' }], steps: [] }).error, undefined);
+  const ok = saveRecipe(s, { id: 'a', title: 'T', ingredients: [{ name: 'ikan', kind: 'main' }, { name: '', kind: 'basic' }], steps: ['', 'a'] });
+  assert.equal(ok.state.recipes.at(-1).ingredients.length, 1);
+  assert.deepEqual(ok.state.recipes.at(-1).steps, ['a']);
+});
+
+test('links: only http(s) is kept', () => {
+  assert.equal(safeLink('https://www.tiktok.com/@x/video/1'), 'https://www.tiktok.com/@x/video/1');
+  assert.equal(safeLink('instagram.com/p/abc'), 'https://instagram.com/p/abc');
+  assert.equal(safeLink('javascript:alert(1)'), '');
+  assert.equal(safeLink('  '), '');
+});
+
+test('calendar grid starts on Monday and covers the month', () => {
+  const cells = monthGrid(2026, 10); // Nov 2026 starts on Sunday
+  assert.equal(cells.length % 7, 0);
+  assert.equal(cells.indexOf('2026-11-01'), 6);
+  assert.equal(cells.filter(Boolean).length, 30);
+});
+
+test('day map and waste summary', () => {
+  let s = { ...seedState(), batches: sampleBatches(T) };
+  const map = dayMap(s, 2026, 10);
+  assert.ok(map[T].bought.length >= 1);
+  s = closeBatch(s, 's-bayam', 'binned', T);
+  s = closeBatch(s, 's-kangkung', 'binned', T);
+  s = closeBatch(s, 's-telur', 'used', T);
+  const w = wasteSummary(s, 2026, 10);
+  assert.equal(w.used, 1);
+  assert.equal(w.binned, 2);
+  assert.equal(w.binnedNames.length, 2);
+  assert.equal(w.binnedNames[0].n, 1);
+});
+
+test('storage: round trip, bad data falls back to seed, failures do not throw', () => {
+  const mem = {};
+  const storage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } };
+  const s = seedState();
+  assert.equal(saveState(s, storage), true);
+  assert.equal(loadState(seedState, storage).items.length, s.items.length);
+  mem[STORAGE_KEY] = '{not json';
+  assert.equal(loadState(seedState, storage).items.length, s.items.length);
+  const full = { getItem: () => null, setItem: () => { throw new Error('quota'); } };
+  assert.equal(saveState(s, full), false);
+});
+
+/* ---------- language and food keys ---------- */
+
+test('typing a food in either language finds the same key', () => {
+  assert.equal(keyFromName('Chicken'), 'ayam');
+  assert.equal(keyFromName('  ayam '), 'ayam');
+  assert.equal(keyFromName('egg'), 'telur');
+  assert.equal(keyFromName('Eggs'), 'telur');
+  assert.equal(keyFromName('Oyster sauce'), 'sos-tiram');
+  assert.equal(keyFromName('Sos tiram'), 'sos-tiram');
+  assert.equal(keyFromName('rambutan'), null);
+});
+
+test('food names follow the language until the user types their own', () => {
+  assert.equal(foodName({ key: 'ayam', name: 'Chicken' }, 'en'), 'Chicken');
+  assert.equal(foodName({ key: 'ayam', name: 'Chicken' }, 'ms'), 'Ayam');
+  assert.equal(foodName({ key: null, name: 'Dragon fruit' }, 'ms'), 'Dragon fruit');
+});
+
+test('matching works across languages', () => {
+  // Item saved in English, recipe ingredient typed in Malay
+  const batch = { name: 'Chicken', key: 'ayam' };
+  assert.equal(matches({ name: 'Ayam', key: 'ayam' }, batch), true);
+  // Keyless one-off still matches by name in either language
+  const oneOff = { name: 'Telur ayam kampung', key: null };
+  assert.equal(matches({ name: 'Eggs', key: 'telur' }, oneOff), true);
+  // ayam never matches bayam
+  assert.equal(matches({ name: 'Ayam', key: 'ayam' }, { name: 'Bayam', key: 'bayam' }), false);
+});
+
+test('a recipe typed in English matches stock ticked in Malay mode', () => {
+  let s = seedState();
+  s = addBatch(s, item(s, 'i-ayam'), { today: T }).state;
+  const r = saveRecipe(s, {
+    id: 'mine', title: 'My chicken soup', link: '', status: 'untried', note: '',
+    ingredients: [{ name: 'Chicken', kind: 'main' }, { name: 'Garlic', kind: 'basic' }], steps: [],
+  });
+  const saved = r.state.recipes.find((x) => x.id === 'mine');
+  assert.equal(saved.ingredients[0].key, 'ayam');
+  assert.equal(recipeMatch(saved, r.state).complete, true);
+});
+
+test('seeded items and recipes show in the chosen language, until edited', () => {
+  const s = seedState();
+  const rec = s.recipes.find((r) => r.id === 'r-ayam-kunyit');
+  assert.equal(recipeView(rec, 'en').title, 'Turmeric fried chicken');
+  assert.equal(recipeView(rec, 'ms').title, 'Ayam goreng kunyit');
+  const edited = saveRecipe(s, { ...recipeView(rec, 'en'), title: 'Mum\'s chicken' }).state.recipes.find((r) => r.id === 'r-ayam-kunyit');
+  assert.equal(recipeView(edited, 'ms').title, "Mum's chicken");
+  assert.equal(foodName(s.items.find((i) => i.id === 'i-minyak'), 'ms'), 'Minyak masak');
+  assert.equal(foodName(s.items.find((i) => i.id === 'i-minyak'), 'en'), 'Cooking oil');
+});
+
+test('renaming a seeded item keeps matching when the new name is a known food', () => {
+  let s = seedState();
+  const bayam = s.items.find((i) => i.id === 'i-bayam');
+  s = saveItem(s, { ...bayam, name: 'Spinach' }).state;
+  assert.equal(s.items.find((i) => i.id === 'i-bayam').key, 'bayam');
+  s = saveItem(s, { ...bayam, name: 'Rambutan' }).state;
+  assert.equal(s.items.find((i) => i.id === 'i-bayam').key, null);
+});
+
+test('English and Malay have exactly the same string keys, none empty', () => {
+  const en = Object.keys(STR.en).sort();
+  const ms = Object.keys(STR.ms).sort();
+  assert.deepEqual(en, ms);
+  for (const k of en) {
+    assert.ok(STR.en[k].length > 0, `en ${k} empty`);
+    assert.ok(STR.ms[k].length > 0, `ms ${k} empty`);
+  }
+});
+
+test('placeholders match between languages', () => {
+  const vars = (s) => (s.match(/\{(\w+)\}/g) || []).sort().join(',');
+  for (const k of Object.keys(STR.en)) assert.equal(vars(STR.en[k]), vars(STR.ms[k]), `placeholders differ in ${k}`);
+});
+
+test('every starter recipe has text in both languages with matching step counts', () => {
+  for (const [id, v] of Object.entries(SEED_TEXT)) {
+    assert.ok(v.en.title && v.ms.title, id);
+    assert.equal(v.en.steps.length, v.ms.steps.length, id);
+  }
+});
+
+test('plural helper and interpolation', () => {
+  const t = makeT('en');
+  assert.equal(t('stock.hero.count', { n: 1 }), '1 thing running out.');
+  assert.equal(t('stock.hero.count', { n: 3 }), '3 things running out.');
+  assert.equal(makeT('ms')('stock.hero.count', { n: 3 }), '3 benda hampir tamat.');
+  assert.equal(t('no.such.key'), 'no.such.key');
+});
+
+test('every food has both names', () => {
+  for (const [k, f] of Object.entries(FOODS)) assert.ok(f.en && f.ms, k);
+});
+
+test('old saves without keys are upgraded', () => {
+  const old = {
+    v: 1,
+    items: [{ id: 'i-ayam', name: 'Ayam', group: 'protein', hasExpiry: false, shelfDays: 2, frozenDays: 90 }],
+    batches: [{ id: 'b1', itemId: 'i-ayam', name: 'Ayam', group: 'protein', boughtOn: T, expiresOn: T, status: 'have', closedOn: null }],
+    recipes: [{ id: 'r1', title: 'X', link: '', status: 'untried', note: '', ingredients: [{ name: 'Ayam', kind: 'main' }], steps: [] }],
+  };
+  const up = migrate(old);
+  assert.equal(up.v, 3);
+  assert.equal(up.items[0].key, 'ayam');
+  assert.equal(up.batches[0].key, 'ayam');
+  assert.equal(up.recipes[0].ingredients[0].key, 'ayam');
+  assert.equal(migrate(up), up);
+});
+
+test('every illustrated food has a picture file and every picture has a food', async () => {
+  const { readdirSync } = await import('node:fs');
+  const files = readdirSync(new URL('../public/food', import.meta.url)).map((f) => f.replace('.webp', ''));
+  const known = new Set(Object.keys(FOODS));
+  for (const f of files) assert.ok(known.has(f) || ['kicap-manis', 'minyak-masak', 'serbuk-kunyit'].includes(f), `no food for ${f}`);
+  assert.ok(files.length >= 100);
+});
+
+/* ---------- recipe library ---------- */
+
+const stocked = (keys) => {
+  let s = seedState();
+  for (const k of keys) {
+    const it = s.items.find((i) => i.key === k);
+    s = addBatch(s, it, { today: T, expiresOn: '2026-12-30' }).state;
+  }
+  return s;
+};
+
+test('library groups recipes: ready, missing 1, other, needs details', () => {
+  let s = stocked(['bayam', 'telur', 'kangkung']);
+  s = saveRecipe(s, { id: 'q', title: 'Quick save', link: 'https://x.com', ingredients: [], steps: [] }).state;
+  s = saveRecipe(s, { id: 'm', title: 'Ayam ikan', ingredients: [{ name: 'ayam', kind: 'main' }, { name: 'ikan', kind: 'main' }], steps: [] }).state;
+  const { groups } = libraryView(s);
+  assert.ok(groups.ready.some((x) => x.recipe.id === 'r-bayam-telur'));
+  assert.ok(groups.missing1.some((x) => x.recipe.id === 'r-ayam-kunyit'));
+  assert.ok(groups.other.some((x) => x.recipe.id === 'm'));
+  assert.deepEqual(groups.details.map((x) => x.recipe.id), ['q']);
+  assert.equal(libraryView(s, { ready: true }).total, groups.ready.length);
+});
+
+test('search works across languages and on ingredients', () => {
+  const s = seedState();
+  const fish = s.recipes.find((r) => r.id === 'r-ikan-kunyit');
+  assert.ok(recipeMatchesQuery(fish, 'fish'));
+  assert.ok(recipeMatchesQuery(fish, 'ikan'));
+  assert.ok(recipeMatchesQuery(fish, 'Turmeric'));
+  assert.ok(!recipeMatchesQuery(fish, 'bayam'));
+  assert.equal(libraryView(s, { query: 'kangkung' }).total, 1);
+});
+
+test('main-ingredient chips and filters', () => {
+  const s = seedState();
+  const chips = mainKeys(s);
+  assert.ok(chips.some((c) => c.id === 'bayam'));
+  assert.equal(libraryView(s, { mains: ['ikan'] }).total, 1);
+  assert.equal(libraryView(s, { status: 'good' }).total, 0);
+});
+
+test('ingredient sorting guesses main vs basic', () => {
+  assert.equal(guessKind('1 ekor ikan siakap'), 'main');
+  assert.equal(guessKind('Kangkung'), 'main');
+  assert.equal(guessKind('2 sudu besar sos tiram'), 'basic');
+  assert.equal(guessKind('Sedikit serbuk kunyit'), 'basic');
+  assert.equal(guessKind('something unknown'), 'basic');
+  assert.equal(findFood('3 ulas bawang putih'), 'bawang-putih');
+  assert.equal(guessKind('Tepung jagung'), 'basic');
+  assert.equal(guessKind('Siakap'), 'main');
+  assert.equal(guessKind('1 mangkuk nenas didadu'), 'main');
+});
+
+test('missing 1 goes to the to-buy list and is settled when bought', () => {
+  let s = stocked(['bayam']);
+  const r = s.recipes.find((x) => x.id === 'r-kangkung-belacan');
+  const belacan = r.ingredients.find((i) => i.kind === 'main' && i.key !== 'kangkung') || { name: 'Kangkung', key: 'kangkung', kind: 'main' };
+  const kang = r.ingredients.find((i) => i.key === 'kangkung');
+  s = addToBuy(s, kang, r, 'Kangkung goreng belacan', T);
+  s = addToBuy(s, kang, r, 'Kangkung goreng belacan', T);
+  assert.equal(toBuyList(s).length, 1, 'no duplicates');
+  assert.equal(toBuyList(s)[0].itemId, 'i-kangkung', 'linked to the usual row');
+  assert.ok(isOnToBuy(s, kang, r.id));
+  const added = addBatch(s, s.items.find((i) => i.id === 'i-kangkung'), { today: T });
+  const settled = settleToBuy(added.state, added.batch.id);
+  assert.deepEqual(settled.titles, ['Kangkung goreng belacan']);
+  assert.equal(toBuyList(settled.state).length, 0);
+  // a one-off entry settles when bought through "something else"
+  let s2 = addToBuy(seedState(), { name: 'belacan', key: 'belacan', kind: 'main' }, r, 'K', T);
+  assert.equal(toBuyList(s2)[0].itemId, null);
+  const one = addOneOff(s2, { name: 'Belacan', today: T });
+  assert.deepEqual(settleToBuy(one.state, one.batch.id).titles, ['K']);
+});
+
+test('cooked it: logs the date, uses stock only when confirmed', () => {
+  const s = stocked(['bayam', 'telur']);
+  const r = s.recipes.find((x) => x.id === 'r-bayam-telur');
+  const per = batchesForMains(r, s);
+  assert.equal(per.length, 2);
+  const logOnly = logCooked(s, r.id, T);
+  assert.deepEqual(logOnly.recipes.find((x) => x.id === r.id).cookedOn, [T]);
+  assert.equal(activeBatches(logOnly).length, 2);
+  const used = logCooked(s, r.id, T, [per[0].batches[0].id]);
+  assert.equal(activeBatches(used).length, 1);
+  assert.equal(cookedLabel('2026-11-01', T, 'en'), 'cooked 3 weeks ago');
+  assert.equal(cookedLabel(T, T, 'ms'), 'masak hari ni');
+});
+
+test('one short: recipes missing exactly one main', () => {
+  const s = stocked(['bayam']);
+  assert.ok(oneShort(s, 5).some((x) => x.recipe.id === 'r-bayam-telur'));
+});
+
+test('categories: every food has one, old saves are regrouped, one-offs are sorted', async () => {
+  const { FOOD_GROUP } = await import('../src/i18n.js');
+  for (const k of Object.keys(FOODS)) assert.ok(FOOD_GROUP[k], `no category for ${k}`);
+  const v2 = { v: 2, items: [{ id: 'x', key: 'roti', name: 'Bread', group: 'sayur' }, { id: 'y', key: null, name: 'Mystery', group: 'sayur' }], batches: [{ id: 'b', key: 'cili', name: 'Chilli', group: 'lain', status: 'have' }], recipes: [] };
+  const up = migrate(v2);
+  assert.equal(up.items[0].group, 'pantri');
+  assert.equal(up.items[1].group, 'sayur');
+  assert.equal(up.batches[0].group, 'sayur');
+  assert.equal(migrate({ v: 2, items: [], recipes: [], batches: [{ id: 'r', key: null, name: 'Beras Jasmine', group: 'lain' }] }).batches[0].group, 'pantri');
+  const r = addOneOff(seedState(), { name: 'Tomato', today: T });
+  assert.equal(r.batch.group, 'sayur');
+  assert.equal(r.batch.expiresOn, addDays(T, 5));
+  const rice = addOneOff(seedState(), { name: 'Beras Jasmine 5kg', today: T });
+  assert.equal(rice.batch.group, 'pantri');
+  assert.equal(rice.batch.expiresOn, addDays(T, 90));
+  assert.equal(addOneOff(seedState(), { name: 'Roti Gardenia', today: T }).batch.expiresOn, addDays(T, 4));
+});
+
+test('need to buy: fresh items out or low, shelf items only once tracked', () => {
+  let s = seedState();
+  let n = needToBuy(s, T);
+  const ids = n.items.map((x) => x.item.id);
+  assert.ok(ids.includes('i-bayam') && ids.includes('i-ayam'));
+  assert.ok(!ids.includes('i-kicap'), 'untracked condiment stays off');
+  s = addBatch(s, item(s, 'i-bayam'), { today: T }).state; // 3 days
+  assert.ok(!needToBuy(s, T).items.some((x) => x.item.id === 'i-bayam'));
+  assert.equal(needToBuy(s, addDays(T, 2)).items.find((x) => x.item.id === 'i-bayam').reason, 'low');
+  const k = addBatch(s, item(s, 'i-kicap'), { today: T, expiresOn: '2027-06-01' });
+  s = closeBatch(k.state, k.batch.id, 'used', T);
+  assert.equal(needToBuy(s, T).items.find((x) => x.item.id === 'i-kicap').reason, 'out');
+});
+
+test('moved to freezer: frozen shelf life from today', () => {
+  let s = seedState();
+  const r = addBatch(s, item(s, 'i-ayam'), { today: T });
+  assert.ok(canFreeze(r.state, r.batch));
+  s = freezeBatch(r.state, r.batch.id, addDays(T, 1));
+  const b = s.batches[0];
+  assert.equal(b.frozen, true);
+  assert.equal(b.expiresOn, addDays(T, 91));
+  assert.ok(!canFreeze(s, b));
+  const veg = addBatch(seedState(), item(seedState(), 'i-bayam'), { today: T });
+  assert.ok(!canFreeze(veg.state, veg.batch));
+});
+
+test('plan: rolling week, add/remove, past days drop off', () => {
+  assert.deepEqual(planDays(T, 3), ['2026-11-21', '2026-11-22', '2026-11-23']);
+  assert.equal(weekdayIndex('2026-11-23'), 0); // Monday
+  let s = addToPlan(seedState(), T, 'r-bayam-telur');
+  s = addToPlan(s, T, 'r-bayam-telur');
+  assert.equal(planFor(s, T).length, 1);
+  s = addToPlan(s, addDays(T, 1), 'r-ikan-kunyit');
+  assert.equal(removeFromPlan(s, T, 'r-bayam-telur').plan[T], undefined);
+  assert.deepEqual(Object.keys(prunePlan(s, addDays(T, 1)).plan), [addDays(T, 1)]);
+  assert.deepEqual(Object.keys(sweep(s, addDays(T, 1)).plan), [addDays(T, 1)]);
+});
+
+test('plan suggestions: ready and use-first first, overlap counts', () => {
+  let s = stocked(['bayam', 'telur']);
+  // bayam bought T with 3 days: on T+1 it is use-first
+  const later = addDays(T, 1);
+  const sug = planSuggestions(s, later, later);
+  assert.equal(sug[0].recipe.id, 'r-bayam-telur');
+  assert.ok(sug[0].usesUrgent.length >= 1 || sug[0].bucket === 'ready');
+  s = addToPlan(s, later, 'r-ikan-kunyit');
+  s = saveRecipe(s, { id: 'f2', title: 'Ikan bakar', ingredients: [{ name: 'ikan', kind: 'main' }], steps: [] }).state;
+  const tue = planSuggestions(s, later, addDays(later, 1)).find((x) => x.recipe.id === 'f2');
+  assert.equal(tue.overlap.length, 1);
+  assert.ok(planSuggestions(s, later, later).every((x) => x.recipe.id !== 'r-ikan-kunyit'), 'already on that day is hidden');
+});
+
+test('plan feeds need to buy, usual and not usual', () => {
+  let s = seedState();
+  s = addToPlan(s, T, 'r-ikan-kunyit');
+  s = saveRecipe(s, { id: 'p', title: 'Petai sambal', ingredients: [{ name: 'Petai', kind: 'main' }], steps: [] }).state;
+  s = addToPlan(s, addDays(T, 2), 'p');
+  const n = needToBuy(s, T);
+  const fish = n.items.find((x) => x.item.id === 'i-ikan');
+  assert.equal(fish.planned[0].recipe.id, 'r-ikan-kunyit');
+  assert.equal(n.planExtras.length, 1);
+  assert.equal(n.planExtras[0].key, 'petai');
+  assert.equal(planNeeds(s, T).length, 2);
+});
+
+test('need to buy: ticking chicken takes it off, a frozen pack keeps it off', () => {
+  let s = seedState();
+  const ch = item(s, 'i-ayam');
+  assert.equal(needToBuy(s, T).items.find((x) => x.item.id === 'i-ayam').reason, 'out');
+  s = addBatch(s, ch, { today: T, frozen: false }).state; // 2 days left
+  assert.ok(!needToBuy(s, T).items.some((x) => x.item.id === 'i-ayam'), 'gone the day you buy it');
+  assert.equal(needToBuy(s, addDays(T, 1)).items.find((x) => x.item.id === 'i-ayam').reason, 'low', 'running out the next day');
+  s = addBatch(s, ch, { today: T, frozen: true }).state;
+  assert.ok(!needToBuy(s, addDays(T, 1)).items.some((x) => x.item.id === 'i-ayam'), 'frozen pack covers it');
+});

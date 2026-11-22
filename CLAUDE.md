@@ -1,0 +1,69 @@
+# Stok Dapur — project notes for Claude
+
+A personal household food-stock tracker for Afi (Bangi, Malaysia). Its job: stop vegetables rotting in the fridge.
+You tick what you bought, the app shows what to use first, and it suggests what to cook from **her own** saved recipes.
+
+Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home-screen app.
+
+## Working with Afi
+
+- Talk to her in English. The app UI is bilingual: English default, Bahasa Melayu toggle.
+- **For any visual or design change, describe what you'll change and get her OK first.** Bug fixes can go straight in.
+- She's a designer: keep to the brand look (below) and meet WCAG 2.1 AA (contrast, 44px touch targets, labels).
+- Before handing back: run `npm test`, run `npm run build`, and click through the change at phone width (390px) in both EN and BM.
+- She deploys herself with `npm run deploy`. Don't deploy for her.
+
+## Hard rules (decided with her, don't undo)
+
+- **The app never invents or picks recipes.** Suggestions come only from recipes she saved. No AI recipe generation.
+- **No server for data, no accounts, no sync, no backup/export.** Data lives in the phone's browser. (Cloudflare Pages Functions are OK for stateless helpers, e.g. fetching a link's cover image.)
+- No push notifications for now; the in-app "Use first" card is the nudge.
+- No receipt or photo scanning to add stock. Adding stock is ticking a saved list.
+- Leftovers tracking and backup were offered and declined.
+
+## Stack
+
+- React 18 + Vite 5, plain JS (no TS), plain CSS with variables in `src/styles.css`.
+- Fonts: Bricolage Grotesque (display) + DM Sans (body), via @fontsource.
+- UI icons: `@tabler/icons-react` only, mapped by name in `src/ui.jsx` (`Icon`).
+- Food pictures: her own watercolour stickers in `public/food/<key>.webp` (109 foods, 192px WebP).
+- PWA via `vite-plugin-pwa` (installable, offline, auto-updates on next open; registered in `src/main.jsx`).
+- Tests: `node --test tests/logic.test.js`. Covers the logic in `src/logic.js` plus i18n parity. Keep them passing and add tests for new logic.
+
+## Files
+
+- `src/logic.js`: all pure logic (dates, stock batches, recipes, matching, to-buy, plan, categories, storage, migrations). No React.
+- `src/i18n.js`: `FOODS` (109 foods with en/ms/aliases), `FOOD_GROUP` categories, `STR.en` / `STR.ms` strings, `makeT`. A test enforces identical keys and placeholders in both languages. Plurals use `key.one` / `key.other`.
+- `src/seed.js`: starter usual items, 5 starter recipes, sample data.
+- `src/App.jsx`: state, overlay/sheet stack (`push` / `pop` / `replaceTop`), `commit(next, msg)` (every change gets a 7s Undo toast), tabs.
+- `src/Screens.jsx`: Stock, Usual List, Recipes, Calendar screens.
+- `src/Sheets.jsx`: bottom sheets (date, frozen, one-off, item, batch, recipe, recipe form, cooked, stack).
+- `src/plan.jsx`: weekly plan strip and sheets. `src/DateField.jsx`: slide-up calendar date picker.
+- `src/Art.jsx`: `FoodTile` (sticker picture, or Tabler fallback), `Blob`. `src/ui.jsx`: `Icon`, `Sheet`, `LangToggle`, `InstallHint`.
+
+## Data model (localStorage `dapur-stok-v1`, state `v: 3`)
+
+- `items`: usual list `{ id, key, name, group, hasExpiry, shelfDays, frozenDays }`
+- `batches`: things in stock `{ id, itemId|null, key, name, group, boughtOn, expiresOn, frozen, note, status: have|used|binned|auto, closedOn }`
+- `recipes`: `{ id, title, link, status: untried|good, note, ingredients: [{ name, key, kind: main|basic }], steps, cookedOn: [dates], edited }`
+- `toBuy`: `[{ id, name, key, itemId|null, group, recipeId, recipeTitle, addedOn }]`
+- `plan`: `{ 'YYYY-MM-DD': [recipeId] }`, a rolling 7 days; past days are pruned in `sweep`.
+- Dates are local `YYYY-MM-DD` strings. Changing the shape means bumping `v` and adding a step to `migrate()`, with a test.
+
+Categories (`group`): sayur (Veg & herbs), buah (Fruit), protein, susu (Dairy & drinks), pantri (Pantry), perencah (Condiments & spices), lain (Other).
+
+Key behaviours worth knowing:
+- Matching is on **main** ingredients only, by food key (cross-language) with a whole-word name fallback ("ayam" must not match "bayam").
+- `needToBuy`: fresh groups show when out of stock, or when **every** batch has 2 days or fewer left (never on the day bought). Shelf groups only show once tracked and run out. Also includes To buy items and missing mains for planned meals.
+- Same food bought twice stacks into one tile (×2). Fresh and frozen stack separately.
+
+## Brand look
+
+- Cream background `#f3eee4`, cards `#fbf8f2`, forest green `#1f5a3a` (bold rounded display type), orange `#f26b2a` (Use first card with striped edge), yellow `#f6dd4b` blobs, peach `#ffd9bf`.
+- For orange **text** or white-on-orange use `--orange-ink` `#b8460f` (passes 4.5:1). Bright orange is for fills and borders only.
+- Pills and rounded cards (radius 18–28px), 1.5–2px green borders, dashed borders mean "empty / not yet".
+- Copy voice: short, plain, calm, no exclamation marks. Errors say what happened and that nothing was lost. Example: "Can't save yet: name is empty. Nothing was lost."
+
+## Next up
+
+See `docs/next-recipe-covers.md`: recipe cover photos, grid cards, cook time, grid/list toggle. Already agreed with Afi.

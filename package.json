@@ -1,0 +1,25 @@
+{
+  "name": "dapur-stok",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node --test tests/logic.test.js",
+    "deploy": "vite build && npx --yes wrangler pages deploy dist --project-name=stok-dapur"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.1.0",
+    "@fontsource-variable/dm-sans": "^5.1.0",
+    "@tabler/icons-react": "^3.52.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.4.0",
+    "vite-plugin-pwa": "^0.21.2"
+  }
+}

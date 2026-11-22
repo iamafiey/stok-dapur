@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  IconBell, IconCalendar, IconCalendarFilled, IconShoppingCart, IconShoppingCartFilled, IconChefHatFilled, IconListCheckFilled, IconCamera, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
+  IconBell, IconBellFilled, IconCalendar, IconCalendarFilled, IconShoppingCart, IconShoppingCartFilled, IconChefHatFilled, IconListCheckFilled, IconCamera, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
   IconFridge, IconLayoutGrid, IconLeaf, IconTrash, IconLink, IconList, IconListCheck, IconPencil, IconAdjustmentsHorizontal, IconPlus, IconSearch, IconSnowflake, IconX,
 } from '@tabler/icons-react';
 import { LANGS } from './i18n.js';
@@ -39,6 +39,7 @@ const ICONS = {
   bin: IconTrash,
   leaf: IconLeaf,
   bell: IconBell,
+  bellOn: IconBellFilled,
 };
 
 export function Icon({ name, size = 24, stroke = 2 }) {
@@ -143,13 +144,33 @@ export function InstallHint() {
   );
 }
 
-// On/off for expiry notifications. Hidden where push can't work (iPhone Safari tab, old browsers).
-export function PushRow({ state, today }) {
+// Bell next to EN | BM, filled while notifications are on. Hidden where push can't work
+// (iPhone Safari tab, old browsers).
+export function BellButton({ on, onOpen }) {
+  const { t } = useLang();
+  if (!pushAvailable()) return null;
+  return (
+    <button className="bell-btn" aria-label={t(on ? 'push.bellOn' : 'push.bellOff')} aria-haspopup="dialog" onClick={onOpen}>
+      <Icon name={on ? 'bellOn' : 'bell'} size={22} />
+    </button>
+  );
+}
+
+export function NotifySheet({ state, today, on, setOn, onClose }) {
+  const { t } = useLang();
+  return (
+    <Sheet title={t('push.sheet')} onClose={onClose}>
+      <h2 className="sheet-title">{t('push.sheet')}</h2>
+      <PushRow state={state} today={today} on={on} setOn={setOn} />
+    </Sheet>
+  );
+}
+
+// The on/off switch itself.
+function PushRow({ state, today, on, setOn }) {
   const { t, name } = useLang();
-  const [on, setOn] = useState(pushIsOn);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  if (!pushAvailable()) return null;
   const flip = async () => {
     setBusy(true);
     setMsg('');

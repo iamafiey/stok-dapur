@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon, LangToggle } from './ui.jsx';
+import { BellButton, Icon, LangToggle, NotifySheet } from './ui.jsx';
 import { StokScreen, ShopScreen, ResipiScreen, KalendarScreen } from './Screens.jsx';
 import {
   AddChoiceSheet, BatchSheet, CookedSheet, StackSheet, DateSheet, FrozenSheet, ItemSheet, OneOffSheet, RecipeFormSheet, RecipeSheet,
@@ -11,7 +11,7 @@ import {
   STORAGE_KEY, tipForPurchase, toggleBasket, tripQuestions, doneShopping, usualDays,
 } from './logic.js';
 import { cleanPhotos } from './photos.js';
-import { syncPush } from './push.js';
+import { pushIsOn, syncPush } from './push.js';
 import { sampleBatches, seedState } from './seed.js';
 import { useLang } from './lang.jsx';
 import { PlanDaySheet, PlanPickSheet, markPlanned, useDayLabel } from './plan.jsx';
@@ -31,6 +31,7 @@ export default function App() {
   const [tab, setTab] = useState('stok');
   const [stack, setStack] = useState([]);
   const [toast, setToast] = useState(null);
+  const [pushOn, setPushOn] = useState(pushIsOn);
   const timer = useRef(null);
   const day = useDayLabel(today);
   const saveWarned = useRef(false);
@@ -162,6 +163,8 @@ export default function App() {
           ) : (
             <FrozenSheet key={q.id} item={q.item} step={step} onClose={pop} onPick={(frozen) => answer({ frozen })} />
           );
+    } else if (top.t === 'notify') {
+      sheet = <NotifySheet state={state} today={today} on={pushOn} setOn={setPushOn} onClose={pop} />;
     } else if (top.t === 'addChoice') {
       sheet = <AddChoiceSheet onClose={pop} onUsual={() => replaceTop({ t: 'item' })} onOnce={() => replaceTop({ t: 'oneOff' })} />;
     } else if (top.t === 'oneOff') {
@@ -355,7 +358,10 @@ export default function App() {
             <Icon name="plus" size={18} stroke={2.5} /> {t('list.add')}
           </button>
         )}
-        <LangToggle />
+        <span className="top-right">
+          <BellButton on={pushOn} onOpen={() => push({ t: 'notify' })} />
+          <LangToggle />
+        </span>
       </div>
       <main>
         {tab === 'stok' && (

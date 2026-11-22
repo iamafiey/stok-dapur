@@ -17,7 +17,7 @@ Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home
 
 - **The app never invents or picks recipes.** Suggestions come only from recipes she saved. No AI recipe generation.
 - **No server for data, no accounts, no sync, no backup/export.** Data lives in the phone's browser. (Cloudflare Pages Functions are OK for stateless helpers, e.g. fetching a link's cover image.)
-- No push notifications for now; the in-app "Use first" card is the nudge.
+- No push notifications for now; the in-app "Use first" card is the nudge. The one outside nudge is opt-in calendar reminders: "Remind me" (on the Done shopping toast and in an item's sheet) hands the phone a `.ics` with one event per expiry day, alert 9:00 the day before (`reminderDays` / `remindersIcs` in logic.js, `remindInCalendar` in ui.jsx). Frozen and ≤1-day items are skipped; run out can't be scheduled. Calendar events don't follow later changes in the app.
 - No receipt or photo scanning to add stock. Adding stock is ticking a saved list (into the basket, then Done shopping).
 - Leftovers tracking and backup were offered and declined.
 

@@ -329,7 +329,10 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
   display: flex; align-items: center; gap: 8px; justify-content: space-between; font-weight: 600;
   animation: rise .2s ease;
 }
-.toast button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid #fff; background: transparent; color: #fff; font-weight: 700; }
+.toast-btns { flex: none; display: flex; gap: 6px; }
+.toast.two { flex-wrap: wrap; padding-top: 12px; } /* two buttons: give them their own row so the message keeps its width */
+.toast.two .toast-btns { width: 100%; justify-content: flex-end; }
+.toast button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 2px solid #fff; background: transparent; color: #fff; font-weight: 700; }
 .toast.warn { background: var(--tomato); }
 
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
@@ -697,3 +700,7 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .step { margin: 0 52px 2px 0; font-size: var(--fs-meta); font-weight: 600; color: var(--sage); }
 .app:has(.done-bar) .toast { bottom: calc(var(--bar-h) + 76px + env(safe-area-inset-bottom)); }
 .empty + section, .empty + .card { margin-top: 28px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+/* calendar reminder: a quiet green link, not a button that competes with Used / Binned */
+.remind-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0; border: none; background: none;
+  font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--green); }

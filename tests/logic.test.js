@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  splitQty, STATE_V, basketList, inBasket, toggleBasket, tripQuestions, doneShopping,
+  splitQty, reminderDays, remindersIcs, STATE_V, basketList, inBasket, toggleBasket, tripQuestions, doneShopping,
   addDays, addMonths, daysLeft, fmtDate, leftLabel, leftTone, monthGrid,
   addBatch, addOneOff, closeBatch, saveItem, sweep, useFirst, activeBatches,
   recipeMatch, recipesForItem, cookableNow, saveRecipe, setRecipeStatus,
@@ -695,4 +695,21 @@ test('Done shopping adds everything, asks only date and fresh/frozen items, and 
   // a skipped date gets the food's usual shelf life instead of blocking the trip
   const skipped = doneShopping(toggleBasket(shopState(), { id: 'i-kicap', itemId: 'i-kicap' }), { 'i-kicap': { skip: true } }, today, () => '');
   assert.equal(skipped.state.batches[0].expiresOn, '2027-05-21');
+});
+
+/* ---------- calendar reminders ---------- */
+test('reminders: one event per expiry day at 9:00 the day before, skipping frozen and urgent things', () => {
+  const today = '2026-11-22';
+  const b = (id, expiresOn, extra = {}) => ({ id, name: id, expiresOn, status: 'have', frozen: false, ...extra });
+  const days = reminderDays([
+    b('bayam', '2026-11-26'), b('kangkung', '2026-11-26'), b('susu', '2026-11-29'),
+    b('ikan', '2027-01-10', { frozen: true }), b('tauge', '2026-11-23'), b('roti', '2026-11-26', { status: 'used' }),
+  ], today);
+  assert.deepEqual(days.map((d) => [d.date, d.batches.map((x) => x.id)]), [['2026-11-26', ['bayam', 'kangkung']], ['2026-11-29', ['susu']]]);
+  const ics = remindersIcs(days, (bs) => 'Use soon: ' + bs.map((x) => x.name).join(', '), () => 'Expires tomorrow.', new Date('2026-11-22T01:02:03Z'));
+  assert.equal(ics.match(/BEGIN:VEVENT/g).length, 2);
+  assert.match(ics, /DTSTART:20261125T090000\r\n/);
+  assert.match(ics, /SUMMARY:Use soon: bayam\\, kangkung\r\n/);
+  assert.match(ics, /DTSTAMP:20261122T010203Z/);
+  assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r\n'));
 });

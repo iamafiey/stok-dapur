@@ -921,3 +921,40 @@ export function planNeeds(state, today) {
   }
   return out;
 }
+
+/* ---------- calendar reminders (.ics, no server) ---------- */
+// One reminder per expiry day, at 9:00 the day before. Frozen things and anything with a day
+// or less left are skipped: the Use first card already covers those.
+export function reminderDays(batches, today) {
+  const days = {};
+  for (const b of batches) {
+    if (isActive(b) && !b.frozen && b.expiresOn && daysLeft(b.expiresOn, today) > 1) (days[b.expiresOn] ||= []).push(b);
+  }
+  return Object.keys(days).sort().map((date) => ({ date, batches: days[date] }));
+}
+
+const icsText = (s) => String(s).replace(/[\;,]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
+
+// title/body take a day's batches. Times are floating (phone's local time). The UID is stable,
+// so adding the same trip twice updates the events instead of doubling them.
+// ponytail: no 75-octet line folding; calendar apps accept long lines. Fold if one ever refuses.
+export function remindersIcs(days, title, body, now = new Date()) {
+  const stamp = now.toISOString().replace(/[-:]|\.\d+/g, '');
+  const ymd = (iso) => iso.replace(/-/g, '');
+  const events = days.flatMap(({ date, batches }) => [
+    'BEGIN:VEVENT',
+    `UID:${ymd(date)}-${batches.map((b) => b.id).sort().join('-')}@stok-dapur`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART:${ymd(addDays(date, -1))}T090000`,
+    'DURATION:PT15M',
+    `SUMMARY:${icsText(title(batches))}`,
+    `DESCRIPTION:${icsText(body(batches))}`,
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'TRIGGER:PT0M',
+    `DESCRIPTION:${icsText(title(batches))}`,
+    'END:VALARM',
+    'END:VEVENT',
+  ]);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Stok Dapur//EN', 'CALSCALE:GREGORIAN', ...events, 'END:VCALENDAR', ''].join('\r\n');
+}

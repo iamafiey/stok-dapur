@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  IconCalendar, IconCalendarFilled, IconShoppingCart, IconShoppingCartFilled, IconChefHatFilled, IconListCheckFilled, IconCamera, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
+  IconBell, IconCalendar, IconCalendarFilled, IconShoppingCart, IconShoppingCartFilled, IconChefHatFilled, IconListCheckFilled, IconCamera, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
   IconFridge, IconLayoutGrid, IconLeaf, IconTrash, IconLink, IconList, IconListCheck, IconPencil, IconAdjustmentsHorizontal, IconPlus, IconSearch, IconSnowflake, IconX,
 } from '@tabler/icons-react';
 import { LANGS } from './i18n.js';
+import { reminderDays, remindersIcs } from './logic.js';
 import { useLang } from './lang.jsx';
 
 // UI icons from Tabler Icons (MIT).
@@ -37,6 +38,7 @@ const ICONS = {
   rows: IconList,
   bin: IconTrash,
   leaf: IconLeaf,
+  bell: IconBell,
 };
 
 export function Icon({ name, size = 24, stroke = 2 }) {
@@ -139,4 +141,22 @@ export function InstallHint() {
       <button className="btn small-btn" onClick={done}>{t('install.ok')}</button>
     </div>
   );
+}
+
+// Hand the phone's calendar a file of reminders for these batches. Nothing leaves the phone.
+// iOS opens a .ics link straight into "Add to Calendar"; elsewhere it downloads.
+// ponytail: iOS home-screen mode untested on a real phone; fall back to navigator.share({ files }) if it won't open.
+export function remindInCalendar(batches, today, t, name) {
+  const days = reminderDays(batches, today);
+  if (!days.length) return;
+  const list = (bs) => bs.map(name).join(', ');
+  const ics = remindersIcs(days, (bs) => t('remind.title', { list: list(bs) }), () => t('remind.body'));
+  const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  const a = document.createElement('a');
+  a.href = url;
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent)) a.download = 'stok-dapur-reminders.ics';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

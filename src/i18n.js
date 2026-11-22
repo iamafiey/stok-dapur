@@ -345,6 +345,10 @@ const en = {
   'lang.aria': 'Language',
   'sheet.close': 'Close',
   'common.undo': 'Undo',
+  'remind.btn': 'Remind me',
+  'remind.aria': 'Add a calendar reminder for {name}',
+  'remind.title': 'Use soon: {list}',
+  'remind.body': 'Expires tomorrow. From Stok Dapur.',
   'common.save': 'Save',
 
   'left.past.one': 'Expired 1 day ago',
@@ -713,6 +717,10 @@ const ms = {
   'lang.aria': 'Bahasa',
   'sheet.close': 'Tutup',
   'common.undo': 'Undur',
+  'remind.btn': 'Ingatkan saya',
+  'remind.aria': 'Tambah peringatan kalendar untuk {name}',
+  'remind.title': 'Guna cepat: {list}',
+  'remind.body': 'Luput esok. Dari Stok Dapur.',
   'common.save': 'Simpan',
 
   'left.past.one': 'Lepas 1 hari',

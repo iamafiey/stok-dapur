@@ -924,11 +924,13 @@ export function planNeeds(state, today) {
 
 /* ---------- expiry notifications ---------- */
 // Which mornings get a notification (9:00 the day before something expires) and what for.
-// Frozen things and anything with a day or less left are skipped: the Use first card covers those.
+// Frozen things and anything bought with a day or less to go are skipped: the Use first card covers those.
+// Counted from the day bought, not today, so opening the app on the nudge morning keeps that morning.
 export function nudgeDays(batches, today) {
   const days = {};
   for (const b of batches) {
-    if (isActive(b) && !b.frozen && b.expiresOn && daysLeft(b.expiresOn, today) > 1) (days[addDays(b.expiresOn, -1)] ||= []).push(b);
+    if (!isActive(b) || b.frozen || !b.expiresOn) continue;
+    if (daysLeft(b.expiresOn, b.boughtOn || today) > 1 && daysLeft(b.expiresOn, today) >= 1) (days[addDays(b.expiresOn, -1)] ||= []).push(b);
   }
   return Object.keys(days).sort().map((day) => ({ day, batches: days[day] }));
 }

@@ -698,13 +698,18 @@ test('Done shopping adds everything, asks only date and fresh/frozen items, and 
 });
 
 /* ---------- expiry notifications ---------- */
-test('nudgeDays: the morning before each expiry day, skipping frozen, urgent and closed things', () => {
-  const b = (id, expiresOn, extra = {}) => ({ id, expiresOn, status: 'have', frozen: false, ...extra });
-  const days = nudgeDays([
+test('nudgeDays: the morning before each expiry day, skipping frozen, 1-day and closed things', () => {
+  const b = (id, expiresOn, extra = {}) => ({ id, expiresOn, boughtOn: '2026-11-20', status: 'have', frozen: false, ...extra });
+  const stock = [
     b('bayam', '2026-11-26'), b('kangkung', '2026-11-26'), b('susu', '2026-11-29'), b('telur', '2026-11-24'),
-    b('ikan', '2027-01-10', { frozen: true }), b('tauge', '2026-11-23'), b('roti', '2026-11-26', { status: 'used' }),
-  ], '2026-11-22');
-  assert.deepEqual(days.map((d) => [d.day, d.batches.map((x) => x.id)]), [
+    b('ikan', '2027-01-10', { frozen: true }), b('tauge', '2026-11-23', { boughtOn: '2026-11-22' }),
+    b('roti', '2026-11-26', { status: 'used' }),
+  ];
+  assert.deepEqual(nudgeDays(stock, '2026-11-22').map((d) => [d.day, d.batches.map((x) => x.id)]), [
     ['2026-11-23', ['telur']], ['2026-11-25', ['bayam', 'kangkung']], ['2026-11-28', ['susu']],
   ]);
+  // opening the app on the nudge morning itself (before 9:00) must keep that morning on the list
+  assert.deepEqual(nudgeDays(stock, '2026-11-23')[0].day, '2026-11-23');
+  // a morning already gone isn't sent
+  assert.deepEqual(nudgeDays(stock, '2026-11-24')[0].day, '2026-11-25');
 });

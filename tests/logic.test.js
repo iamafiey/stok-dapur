@@ -401,9 +401,9 @@ test('missing 1 goes to the to-buy list and is settled when bought', () => {
   assert.deepEqual(settled.titles, ['Kangkung goreng belacan']);
   assert.equal(toBuyList(settled.state).length, 0);
   // a one-off entry settles when bought through "something else"
-  let s2 = addToBuy(seedState(), { name: 'belacan', key: 'belacan', kind: 'main' }, r, 'K', T);
+  let s2 = addToBuy(seedState(), { name: 'Tempoyak', key: null, kind: 'main' }, r, 'K', T);
   assert.equal(toBuyList(s2)[0].itemId, null);
-  const one = addOneOff(s2, { name: 'Belacan', today: T });
+  const one = addOneOff(s2, { name: 'Tempoyak', today: T });
   assert.deepEqual(settleToBuy(one.state, one.batch.id).titles, ['K']);
 });
 
@@ -444,12 +444,9 @@ test('categories: every food has one, old saves are regrouped, one-offs are sort
   assert.equal(addOneOff(seedState(), { name: 'Roti Gardenia', today: T }).batch.expiresOn, addDays(T, 4));
 });
 
-test('need to buy: fresh items out or low, shelf items only once tracked', () => {
+test('need to buy: out only once bought before, low when every batch is close', () => {
   let s = seedState();
-  let n = needToBuy(s, T);
-  const ids = n.items.map((x) => x.item.id);
-  assert.ok(ids.includes('i-bayam') && ids.includes('i-ayam'));
-  assert.ok(!ids.includes('i-kicap'), 'untracked condiment stays off');
+  assert.equal(needToBuy(s, T).items.length, 0, 'a fresh starting list asks for nothing');
   s = addBatch(s, item(s, 'i-bayam'), { today: T }).state; // 3 days
   assert.ok(!needToBuy(s, T).items.some((x) => x.item.id === 'i-bayam'));
   const later = needToBuy(s, addDays(T, 2));
@@ -458,6 +455,8 @@ test('need to buy: fresh items out or low, shelf items only once tracked', () =>
   const k = addBatch(s, item(s, 'i-kicap'), { today: T, expiresOn: '2027-06-01' });
   s = closeBatch(k.state, k.batch.id, 'used', T);
   assert.equal(needToBuy(s, T).items.find((x) => x.item.id === 'i-kicap').reason, 'out');
+  s = closeBatch(s, s.batches.find((b) => b.itemId === 'i-bayam').id, 'used', T);
+  assert.equal(needToBuy(s, T).items.find((x) => x.item.id === 'i-bayam').reason, 'out', 'fresh too, once used up');
 });
 
 test('moved to freezer: frozen shelf life from today', () => {
@@ -502,19 +501,21 @@ test('plan suggestions: ready and use-first first, overlap counts', () => {
 test('plan feeds need to buy, usual and not usual', () => {
   let s = seedState();
   s = addToPlan(s, T, 'r-ikan-kunyit');
-  s = saveRecipe(s, { id: 'p', title: 'Petai sambal', ingredients: [{ name: 'Petai', kind: 'main' }], steps: [] }).state;
+  s = saveRecipe(s, { id: 'p', title: 'Tempoyak sambal', ingredients: [{ name: 'Tempoyak', kind: 'main' }], steps: [] }).state;
   s = addToPlan(s, addDays(T, 2), 'p');
   const n = needToBuy(s, T);
   const fish = n.items.find((x) => x.item.id === 'i-ikan');
   assert.equal(fish.planned[0].recipe.id, 'r-ikan-kunyit');
   assert.equal(n.planExtras.length, 1);
-  assert.equal(n.planExtras[0].key, 'petai');
+  assert.equal(n.planExtras[0].name, 'Tempoyak');
   assert.equal(planNeeds(s, T).length, 2);
 });
 
 test('need to buy: ticking chicken takes it off, a frozen pack keeps it off', () => {
   let s = seedState();
   const ch = item(s, 'i-ayam');
+  const old = addBatch(s, ch, { today: addDays(T, -5) });
+  s = closeBatch(old.state, old.batch.id, 'used', T);
   assert.equal(needToBuy(s, T).items.find((x) => x.item.id === 'i-ayam').reason, 'out');
   s = addBatch(s, ch, { today: T, frozen: false }).state; // 2 days left
   assert.ok(!needToBuy(s, T).items.some((x) => x.item.id === 'i-ayam'), 'gone the day you buy it');
@@ -720,4 +721,16 @@ test('nudgeTimes: 9:00 local on each nudge day, past mornings dropped, id is the
   assert.deepEqual(before9.map((x) => x.id), [20261124, 20261125]);
   assert.equal(before9[0].at.getHours(), 9);
   assert.deepEqual(nudgeTimes(days, new Date('2026-11-24T09:00:00')).map((x) => x.id), [20261125]);
+});
+
+test('starting list: every known food once, meat and fish can freeze, packaged things ask for a date', () => {
+  const items = seedState().items;
+  assert.equal(items.length, Object.keys(FOODS).length);
+  assert.equal(new Set(items.map((i) => i.id)).size, items.length);
+  const by = (k) => items.find((i) => i.key === k);
+  assert.equal(by('ayam').frozenDays, 90);
+  assert.equal(by('telur').frozenDays, null);
+  assert.equal(by('kicap').hasExpiry, true);
+  assert.equal(by('bayam').shelfDays, 3);
+  assert.ok(items.every((i) => i.hasExpiry || i.shelfDays >= 1));
 });

@@ -36,7 +36,7 @@ Also builds as an Android APK with Capacitor (`npm run apk`, see "Android APK" b
 
 - `src/logic.js`: all pure logic (dates, stock batches, recipes, matching, to-buy, plan, categories, storage, migrations). No React.
 - `src/i18n.js`: `FOODS` (109 foods with en/ms/aliases), `FOOD_GROUP` categories, `STR.en` / `STR.ms` strings, `makeT`. A test enforces identical keys and placeholders in both languages. Plurals use `key.one` / `key.other`.
-- `src/seed.js`: starter usual items, 5 starter recipes, sample data.
+- `src/seed.js`: starter usual items (every food in `FOODS`; people trim it with Shop → Everything I usually buy → Edit list), 5 starter recipes, `sampleBatches` (tests only; the Fill with sample data button was removed 2026-11-24, Remove sample data stays for old saves).
 - `src/App.jsx`: state, overlay/sheet stack (`push` / `pop` / `replaceTop`), `commit(next, msg, tip)` (every change gets a 7s Undo toast, 10s with a storage tip), tabs, and the shopping trip (`onDoneShopping` → one `trip` sheet per question → `finishTrip`, one commit and one Undo for the whole trip).
 - `src/Screens.jsx`: Stock, Shop, Recipes, Calendar screens. The four tabs are Stock, Shop (internal tab id `senarai`), Recipes, Calendar.
 - `src/Sheets.jsx`: bottom sheets (date, frozen, one-off, item, batch, recipe, recipe form, cooked, stack).
@@ -76,8 +76,8 @@ Categories (`group`): sayur (Veg & herbs), buah (Fruit), protein, susu (Dairy & 
 
 Key behaviours worth knowing:
 - Matching is on **main** ingredients only, by food key (cross-language) with a whole-word name fallback ("ayam" must not match "bayam").
-- Shop shows `needToBuy` grouped by category in `GROUP_ORDER` (shop order), then Might need soon, then a collapsed "Everything I usually buy", then In the basket with a sticky Done shopping button.
-- `needToBuy`: fresh groups show when out of stock, or when **every** batch has 2 days or fewer left (never on the day bought). Shelf groups only show once tracked and run out. Also includes To buy items and missing mains for planned meals.
+- Shop shows `needToBuy` grouped by category in `GROUP_ORDER` (shop order), then Might need soon, then a collapsed "Everything I usually buy" (with an Edit list mode: × removes a usual item, with Undo), then In the basket with a sticky Done shopping button.
+- `needToBuy`: a usual item shows as out only once it has been bought before (so the long starting list doesn't all land in Need to buy). Fresh groups also go to Might need soon when **every** batch has 2 days or fewer left (never on the day bought). Also includes To buy items and missing mains for planned meals.
 - Same food bought twice stacks into one tile (×2). Fresh and frozen stack separately.
 
 ## Brand look

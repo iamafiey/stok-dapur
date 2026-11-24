@@ -83,7 +83,7 @@ function StockGroups({ stock, today, onOpen, onOpenStack }) {
   );
 }
 
-export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecipe, onOpenDay, onAddToBuy, onUsed, onBinned, goSenarai, goResipi, onFillSample, onClearSample }) {
+export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecipe, onOpenDay, onAddToBuy, onUsed, onBinned, goSenarai, goResipi, onClearSample }) {
   const { t, name, lang, rv } = useLang();
   const stock = activeBatches(state);
   const urgent = useFirst(state, today);
@@ -106,7 +106,6 @@ export function StokScreen({ state, today, onOpenBatch, onOpenStack, onOpenRecip
           <p className="sub" style={{ marginTop: 6 }}>{t('stock.empty.sub')}</p>
           <div className="stack" style={{ marginTop: 22 }}>
             <button className="btn primary block" onClick={goSenarai}>{t('stock.empty.go')}</button>
-            <button className="link-btn" onClick={onFillSample}>{t('stock.empty.sample')}</button>
           </div>
         </div>
       ) : (
@@ -265,11 +264,12 @@ function JumpBar({ sections, prefix = 'sec-' }) {
 
 // Shop: what to buy, by category in shop order. Ticking puts a thing in the basket;
 // Done shopping puts the whole basket into stock at once.
-export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveBuy, onDone }) {
+export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveItem, onRemoveBuy, onDone }) {
   const { t, name, lang, rv } = useLang();
   const day = useDayLabel(today);
   const planLabels = (uses) => uses.map((u) => t('plan.forDay', { day: day.short(u.iso), title: rv(u.recipe).title }));
   const [usualOpen, setUsualOpen] = useState(false);
+  const [trimming, setTrimming] = useState(false); // Edit list: each usual row gets a remove button
   const [said, setSaid] = useState(''); // for screen readers: the row just moved
   const need = needToBuy(state, today);
   const basket = basketList(state);
@@ -282,7 +282,7 @@ export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveBuy, on
     x.reason === 'out' ? t('need.out') : x.reason === 'plan' ? t('need.plan') : t('list.inStock', { n: countInStock(state, x.item.id) });
 
   // One row shape for usual items and extras alike.
-  const row = ({ id, entry, label, tile, status, forLine, wanted, edit, remove }) => (
+  const row = ({ id, entry, label, tile, status, forLine, wanted, edit, remove, removeLabel }) => (
     <div key={id} className={`card tickrow ${wanted ? 'wanted' : ''}`}>
       <button className="tick" aria-label={t('list.bought', { name: label })} onClick={() => toggle(entry, label)}>
         <Icon name="check" size={26} stroke={3} />
@@ -299,13 +299,13 @@ export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveBuy, on
         </button>
       )}
       {remove && (
-        <button className="edit-btn" aria-label={t('buy.remove', { name: label })} title={t('buy.removeTip')} onClick={remove}>
+        <button className="edit-btn" aria-label={removeLabel || t('buy.remove', { name: label })} title={t('buy.removeTip')} onClick={remove}>
           <Icon name="x" size={20} />
         </button>
       )}
     </div>
   );
-  const itemRow = (item, status, forTitles = [], wanted = false) =>
+  const itemRow = (item, status, forTitles = [], wanted = false, trim = false) =>
     row({
       id: item.id,
       entry: { id: item.id, itemId: item.id },
@@ -314,7 +314,9 @@ export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveBuy, on
       status: `${status}${item.hasExpiry ? ` · ${t('list.needsDate')}` : ''}`,
       forLine: forTitles.length ? t('buy.for', { title: forTitles.join(', ') }) : '',
       wanted,
-      edit: () => onEditItem(item.id),
+      edit: trim ? null : () => onEditItem(item.id),
+      remove: trim ? () => onRemoveItem(item) : null,
+      removeLabel: t('shop.removeUsual', { name: name(item) }),
     });
 
   // Need to buy, grouped by category in shop order.
@@ -433,6 +435,14 @@ export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveBuy, on
             </span>
             <Icon name={usualOpen ? 'up' : 'down'} size={20} />
           </button>
+          {usualOpen && (
+            <div className="usual-tools">
+              <span className="small">{trimming ? t('shop.trimHint') : ''}</span>
+              <button className="btn small-btn" aria-pressed={trimming} onClick={() => setTrimming((x) => !x)}>
+                {trimming ? t('shop.trimDone') : t('shop.trim')}
+              </button>
+            </div>
+          )}
           {usualOpen &&
             usualGroups.map(([g, list]) => (
               <div key={g} className="shop-cat">
@@ -440,7 +450,7 @@ export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveBuy, on
                 <div className="list">
                   {list.map((item) => {
                     const n = countInStock(state, item.id);
-                    return itemRow(item, n > 0 ? t('list.inStock', { n }) : t('list.none'));
+                    return itemRow(item, n > 0 ? t('list.inStock', { n }) : t('list.none'), [], false, trimming);
                   })}
                 </div>
               </div>

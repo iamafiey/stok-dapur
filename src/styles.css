@@ -701,3 +701,6 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .switch[aria-checked='true'] span::after { transform: translateX(22px); background: #fff; }
 .switch:disabled { opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .switch span, .switch span::after { transition: none; } }
+
+/* Shop → Everything I usually buy: the Edit list row */
+.usual-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 4px; }

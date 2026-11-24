@@ -723,8 +723,8 @@ export function needToBuy(state, today) {
     let reason = null;
     let low = false;
     if (active.length === 0) {
-      const tracked = state.batches.some((b) => b.itemId === item.id);
-      if (FRESH.has(item.group) || tracked) reason = 'out';
+      // Out only once it's been bought before: a long starting list shouldn't all land in Need to buy.
+      if (state.batches.some((b) => b.itemId === item.id)) reason = 'out';
     } else if (FRESH.has(item.group)) {
       // Running out only if *every* batch is close to its date (a frozen pack means you're fine),
       // and not on the day you bought it (fresh chicken starts at 2 days; that's not a reason to buy more).

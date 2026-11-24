@@ -1,22 +1,28 @@
-import { addDays, todayISO } from './logic.js';
-import { FOODS, SEED_TEXT, SAMPLE_TEXT } from './i18n.js';
+import { addDays, todayISO, usualDays } from './logic.js';
+import { FOODS, SEED_TEXT, SAMPLE_TEXT, groupOf } from './i18n.js';
 
 const nm = (key) => FOODS[key].en;
 
-// Starting list. Everything here can be renamed, changed or removed in the app.
+// Starting list: every food the app knows. People remove what they rarely buy (Shop → Everything I usually buy → Edit list).
+// Everything here can be renamed, changed or removed in the app.
 // Names show in whichever language is on (they follow the food key) until you rename them.
-export const SEED_ITEMS = [
-  { id: 'i-brokoli', key: 'brokoli', group: 'sayur', hasExpiry: false, shelfDays: 7, frozenDays: null },
-  { id: 'i-bayam', key: 'bayam', group: 'sayur', hasExpiry: false, shelfDays: 3, frozenDays: null },
-  { id: 'i-kangkung', key: 'kangkung', group: 'sayur', hasExpiry: false, shelfDays: 3, frozenDays: null },
-  { id: 'i-telur', key: 'telur', group: 'protein', hasExpiry: false, shelfDays: 21, frozenDays: null },
-  { id: 'i-ayam', key: 'ayam', group: 'protein', hasExpiry: false, shelfDays: 2, frozenDays: 90 },
-  { id: 'i-ikan', key: 'ikan', group: 'protein', hasExpiry: false, shelfDays: 2, frozenDays: 90 },
-  { id: 'i-kicap', key: 'kicap', group: 'perencah', hasExpiry: true, shelfDays: null, frozenDays: null },
-  { id: 'i-sos-tiram', key: 'sos-tiram', group: 'perencah', hasExpiry: true, shelfDays: null, frozenDays: null },
-  { id: 'i-sambal', key: 'sambal', group: 'perencah', hasExpiry: true, shelfDays: null, frozenDays: null },
-  { id: 'i-minyak', key: 'minyak', group: 'perencah', hasExpiry: true, shelfDays: null, frozenDays: null },
-].map((i) => ({ ...i, name: nm(i.key) }));
+// Packaged pantry and condiments ask for the printed date; meat and seafood can go in the freezer.
+const DATED = new Set(['pantri', 'perencah']);
+const FREEZABLE = new Set(['ayam', 'ikan', 'kembung', 'daging-lembu', 'kambing', 'udang', 'sotong', 'nugget', 'sosej']);
+const SHORTER = { brokoli: 7, bayam: 3, kangkung: 3 }; // leafy greens go off faster than the category guess
+export const SEED_ITEMS = Object.keys(FOODS).map((key) => {
+  const group = groupOf(key) || 'lain';
+  const hasExpiry = DATED.has(group);
+  return {
+    id: `i-${key}`,
+    key,
+    name: nm(key),
+    group,
+    hasExpiry,
+    shelfDays: hasExpiry ? null : SHORTER[key] || usualDays({ key, group }),
+    frozenDays: FREEZABLE.has(key) ? 90 : null,
+  };
+});
 
 const ing = (key, kind) => ({ key, name: nm(key), kind });
 

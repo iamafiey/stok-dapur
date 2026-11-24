@@ -12,7 +12,7 @@ import {
 } from './logic.js';
 import { cleanPhotos } from './photos.js';
 import { pushIsOn, syncPush } from './push.js';
-import { sampleBatches, seedState } from './seed.js';
+import { seedState } from './seed.js';
 import { useLang } from './lang.jsx';
 import { PlanDaySheet, PlanPickSheet, markPlanned, useDayLabel } from './plan.jsx';
 import { recipeView } from './i18n.js';
@@ -390,7 +390,6 @@ export default function App() {
             onBinned={(b) => commit(closeBatch(state, b.id, 'binned', today), t('toast.binned', { name: name(b) }))}
             goSenarai={() => { setTab('senarai'); window.scrollTo(0, 0); }}
             goResipi={() => { setTab('resipi'); window.scrollTo(0, 0); }}
-            onFillSample={() => setState((s) => ({ ...s, batches: [...s.batches, ...sampleBatches(today, lang)] }))}
             onClearSample={() => commit({ ...state, batches: state.batches.filter((b) => !b.sample) }, t('toast.sampleCleared'))}
           />
         )}
@@ -400,6 +399,7 @@ export default function App() {
             today={today}
             onToggle={onToggleBasket}
             onEditItem={(id) => push({ t: 'item', id })}
+            onRemoveItem={(item) => commit(deleteItem(state, item.id), t('toast.itemRemoved', { name: name(item) }))}
             onRemoveBuy={(e) => commit(removeToBuy(state, e.id), t('toast.buyRemoved', { name: name(e) }))}
             onDone={onDoneShopping}
           />

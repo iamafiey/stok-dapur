@@ -3,6 +3,7 @@
   "appName": "Stok Dapur",
   "webDir": "dist",
   "plugins": {
-    "SystemBars": { "style": "LIGHT" }
+    "SystemBars": { "style": "LIGHT" },
+    "LocalNotifications": { "smallIcon": "ic_stat_stokdapur", "iconColor": "#1F5A3A" }
   }
 }

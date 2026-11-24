@@ -149,7 +149,7 @@ A debug copy and a release copy are signed differently, so Android won't install
 
 - **Updates don't arrive by themselves.** After a change: `npm run apk` (or `apk:release`) and install again over the top. Data is kept when installing over the top with the same key.
 - **Its data is separate.** The APK keeps its own stock, recipes and photos. Nothing is shared with the home-screen web app or the browser.
-- No expiry notifications in the APK yet (the bell is hidden there).
+- Expiry reminders work in the APK too (the bell beside EN | BM). There they're scheduled on the phone itself at 9:00 the day before, with no server involved. Android's own backup is off (`allowBackup="false"`), so the APK's data never goes to your Google account.
 - Cover photos from links go through `https://stok-dapur.pages.dev/api/cover`, so they need the internet. Everything else works offline.
 - Android's back button closes the top sheet, then goes back to Stock, then leaves the app.
 - Icons and splash come from `assets/`. The icon is the broccoli on a full orange (`#f26b2a`) circle: `icon-foreground.png` is the orange circle and broccoli cut from `public/icon-maskable-512.png`, `icon-background.png` is plain orange. The splash is the maskable icon on cream. To redo them: `npx capacitor-assets generate --android --iconBackgroundColor '#f26b2a' --iconBackgroundColorDark '#f26b2a' --splashBackgroundColor '#f3eee4' --splashBackgroundColorDark '#f3eee4'`, then take the 16.7% `inset` back out of `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml` (the tool adds it every run and it makes the icon tiny).

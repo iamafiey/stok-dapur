@@ -17,7 +17,7 @@ Also builds as an Android APK with Capacitor (`npm run apk`, see "Android APK" b
 ## Hard rules (decided with her, don't undo)
 
 - **The app never invents or picks recipes.** Suggestions come only from recipes she saved. No AI recipe generation.
-- **No server for data, no accounts, no sync, no backup/export.** Data lives in the phone's browser. (Cloudflare Pages Functions are OK for stateless helpers, e.g. fetching a link's cover image.) One agreed exception (2026-11-22): expiry notifications store this phone's push address and a list of dates in Cloudflare KV. Never food names or other stock data.
+- **No server for data, no accounts, no sync, no backup/export.** Data lives in the phone's browser. (Cloudflare Pages Functions are OK for stateless helpers, e.g. fetching a link's cover image.) One agreed exception (2026-11-22): expiry notifications store this phone's push address and a list of dates in Cloudflare KV. Never food names or other stock data. (The Android APK schedules them on the phone instead: nothing is sent.)
 - Expiry notifications (Web Push, opt-in: bell beside EN | BM opens a sheet with the switch; bell is filled while on; hidden where push is unavailable): 9:00 Malaysia time the day before something expires; frozen and ≤1-day items skipped (`nudgeDays` in logic.js). `src/push.js` syncs the dates after every change and keeps the notification words in a phone-side cache (`stok-push`) that `public/push-sw.js` reads, so the push itself is empty. Run out isn't notified (it's already on the Shop list). Calendar (.ics) reminders were tried and dropped: the iPhone home-screen app can't hand a calendar file to Calendar.
 - No receipt or photo scanning to add stock. Adding stock is ticking a saved list (into the basket, then Done shopping).
 - Leftovers tracking and backup were offered and declined.
@@ -56,7 +56,8 @@ Also builds as an Android APK with Capacitor (`npm run apk`, see "Android APK" b
 - Photo picking: `MainActivity.java` adds Camera to the file input's chooser. No CAMERA permission on purpose (declaring it would make the camera intent need a runtime grant).
 - Icons and splash: `assets/` → `npx capacitor-assets generate --android ...` (command in README). Icon = broccoli on full orange; after regenerating, remove the `inset` the tool adds to `mipmap-anydpi-v26/ic_launcher*.xml`.
 - Release key: `~/keys/stok-dapur.jks`, passwords in `~/.gradle/gradle.properties` (created 2026-11-24). Her Pixel has the release copy installed; debug builds won't install over it.
-- The bell hides itself in the APK (no Web Push in Android WebView). Local notifications are not built.
+- Expiry reminders in the APK: same bell and switch, but `src/push.js` schedules `@capacitor/local-notifications` on the phone (no Web Push in Android WebView, no KV, food names go in the text). `nudgeTimes` in logic.js turns `nudgeDays` into 9:00 local times, id = date as a number; `syncLocal` replaces them when the list or words change (last schedule kept in the `dapur-stok-push` flag). Status-bar icon `res/drawable/ic_stat_stokdapur.xml` (Tabler leaf), set in `capacitor.config.json`.
+- `allowBackup="false"` in AndroidManifest: Android must not copy app data to Google (no-backup rule).
 - APK updates mean rebuilding and reinstalling. The APK's data is separate from the web app's.
 - Testing: the API 37 emulator doesn't boot on this Intel Mac (software GPU). Test on her Pixel 3 over USB (`adb install -r ...`).
 

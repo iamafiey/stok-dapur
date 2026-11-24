@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  splitQty, nudgeDays, STATE_V, basketList, inBasket, toggleBasket, tripQuestions, doneShopping,
+  splitQty, nudgeDays, nudgeTimes, STATE_V, basketList, inBasket, toggleBasket, tripQuestions, doneShopping,
   addDays, addMonths, daysLeft, fmtDate, leftLabel, leftTone, monthGrid,
   addBatch, addOneOff, closeBatch, saveItem, sweep, useFirst, activeBatches,
   recipeMatch, recipesForItem, cookableNow, saveRecipe, setRecipeStatus,
@@ -712,4 +712,12 @@ test('nudgeDays: the morning before each expiry day, skipping frozen, 1-day and 
   assert.deepEqual(nudgeDays(stock, '2026-11-23')[0].day, '2026-11-23');
   // a morning already gone isn't sent
   assert.deepEqual(nudgeDays(stock, '2026-11-24')[0].day, '2026-11-25');
+});
+
+test('nudgeTimes: 9:00 local on each nudge day, past mornings dropped, id is the date', () => {
+  const days = [{ day: '2026-11-24', batches: ['a'] }, { day: '2026-11-25', batches: ['b'] }];
+  const before9 = nudgeTimes(days, new Date('2026-11-24T08:59:00'));
+  assert.deepEqual(before9.map((x) => x.id), [20261124, 20261125]);
+  assert.equal(before9[0].at.getHours(), 9);
+  assert.deepEqual(nudgeTimes(days, new Date('2026-11-24T09:00:00')).map((x) => x.id), [20261125]);
 });

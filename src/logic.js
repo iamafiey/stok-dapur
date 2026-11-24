@@ -934,3 +934,11 @@ export function nudgeDays(batches, today) {
   }
   return Object.keys(days).sort().map((day) => ({ day, batches: days[day] }));
 }
+
+// Android app: phone-side reminders at 9:00 local on each nudge day, dropping mornings already past.
+// id is the date as a number (2026-11-25 -> 20261125), so the same morning always replaces itself.
+export function nudgeTimes(days, now) {
+  return days
+    .map(({ day, batches }) => ({ id: Number(day.replace(/-/g, '')), at: new Date(`${day}T09:00:00`), batches }))
+    .filter((x) => x.at > now);
+}

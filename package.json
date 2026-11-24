@@ -16,6 +16,7 @@
     "@capacitor/android": "^8.6.2",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.2",
+    "@capacitor/local-notifications": "^8.3.1",
     "@fontsource-variable/bricolage-grotesque": "^5.1.0",
     "@fontsource-variable/dm-sans": "^5.1.0",
     "@tabler/icons-react": "^3.52.0",

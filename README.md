@@ -152,7 +152,7 @@ A debug copy and a release copy are signed differently, so Android won't install
 - No expiry notifications in the APK yet (the bell is hidden there).
 - Cover photos from links go through `https://stok-dapur.pages.dev/api/cover`, so they need the internet. Everything else works offline.
 - Android's back button closes the top sheet, then goes back to Stock, then leaves the app.
-- Icons and splash come from `assets/` (made from `public/icon-maskable-512.png` on cream). To redo them: `npx capacitor-assets generate --android --iconBackgroundColor '#f3eee4' --iconBackgroundColorDark '#f3eee4' --splashBackgroundColor '#f3eee4' --splashBackgroundColorDark '#f3eee4'`.
+- Icons and splash come from `assets/`. The icon is the broccoli on a full orange (`#f26b2a`) circle: `icon-foreground.png` is the orange circle and broccoli cut from `public/icon-maskable-512.png`, `icon-background.png` is plain orange. The splash is the maskable icon on cream. To redo them: `npx capacitor-assets generate --android --iconBackgroundColor '#f26b2a' --iconBackgroundColorDark '#f26b2a' --splashBackgroundColor '#f3eee4' --splashBackgroundColorDark '#f3eee4'`, then take the 16.7% `inset` back out of `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml` (the tool adds it every run and it makes the icon tiny).
 
 ## Weekly plan
 

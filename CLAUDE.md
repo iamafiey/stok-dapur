@@ -54,7 +54,8 @@ Also builds as an Android APK with Capacitor (`npm run apk`, see "Android APK" b
 - Native-only code is behind `Capacitor.isNativePlatform()`: no service worker (`main.jsx`); Android back button in `App.jsx` (dispatches Escape so `Sheet` closes the top sheet, else Stock tab, else exit); `fetchCover` calls `https://stok-dapur.pages.dev/api/cover` (CORS in `functions/api/cover.js` allows `https://localhost` and the site).
 - Status/navigation bars: cream with dark icons (`SystemBars.style: LIGHT` in `capacitor.config.json`, cream `windowBackground` in `android/app/src/main/res/values/styles.xml`).
 - Photo picking: `MainActivity.java` adds Camera to the file input's chooser. No CAMERA permission on purpose (declaring it would make the camera intent need a runtime grant).
-- Icons and splash: `assets/` → `npx capacitor-assets generate --android ...` (command in README).
+- Icons and splash: `assets/` → `npx capacitor-assets generate --android ...` (command in README). Icon = broccoli on full orange; after regenerating, remove the `inset` the tool adds to `mipmap-anydpi-v26/ic_launcher*.xml`.
+- Release key: `~/keys/stok-dapur.jks`, passwords in `~/.gradle/gradle.properties` (created 2026-11-24). Her Pixel has the release copy installed; debug builds won't install over it.
 - The bell hides itself in the APK (no Web Push in Android WebView). Local notifications are not built.
 - APK updates mean rebuilding and reinstalling. The APK's data is separate from the web app's.
 - Testing: the API 37 emulator doesn't boot on this Intel Mac (software GPU). Test on her Pixel 3 over USB (`adb install -r ...`).

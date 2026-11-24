@@ -76,7 +76,7 @@ Categories (`group`): sayur (Veg & herbs), buah (Fruit), protein, susu (Dairy & 
 
 Key behaviours worth knowing:
 - Matching is on **main** ingredients only, by food key (cross-language) with a whole-word name fallback ("ayam" must not match "bayam").
-- Shop shows `needToBuy` grouped by category in `GROUP_ORDER` (shop order), then Might need soon, then a collapsed "Everything I usually buy" (with an Edit list mode: × removes a usual item, with Undo), then In the basket with a sticky Done shopping button.
+- Shop shows `needToBuy` grouped by category in `GROUP_ORDER` (shop order), then Might need soon, then "Everything I usually buy" (open by default, can be collapsed) (with an Edit list mode: × removes a usual item, with Undo), then In the basket with a sticky Done shopping button.
 - `needToBuy`: a usual item shows as out only once it has been bought before (so the long starting list doesn't all land in Need to buy). Fresh groups also go to Might need soon when **every** batch has 2 days or fewer left (never on the day bought). Also includes To buy items and missing mains for planned meals.
 - Same food bought twice stacks into one tile (×2). Fresh and frozen stack separately.
 

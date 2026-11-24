@@ -268,7 +268,7 @@ export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveItem, o
   const { t, name, lang, rv } = useLang();
   const day = useDayLabel(today);
   const planLabels = (uses) => uses.map((u) => t('plan.forDay', { day: day.short(u.iso), title: rv(u.recipe).title }));
-  const [usualOpen, setUsualOpen] = useState(false);
+  const [usualOpen, setUsualOpen] = useState(true);
   const [trimming, setTrimming] = useState(false); // Edit list: each usual row gets a remove button
   const [said, setSaid] = useState(''); // for screen readers: the row just moved
   const need = needToBuy(state, today);

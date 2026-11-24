@@ -274,6 +274,7 @@ export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveItem, o
   const need = needToBuy(state, today);
   const basket = basketList(state);
   const out = (id) => !inBasket(state, id);
+  const neverBought = !state.batches.some((b) => b.itemId && !b.sample); // new here: nothing bought yet
   const toggle = (entry, label) => {
     setSaid(t(inBasket(state, entry.id) ? 'shop.removed' : 'shop.added', { name: label }));
     onToggle(entry);
@@ -378,7 +379,7 @@ export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveItem, o
     <>
       <h1 className="title">{t('list.title')}</h1>
       {/* Starter items are there from day one, so "learned" means you've ticked something. */}
-      {!state.batches.some((b) => b.itemId && !b.sample) && <p className="sub">{t('list.sub')}</p>}
+      {neverBought && <p className="sub">{t('list.sub')}</p>}
       <p className="sr-only" role="status">{said}</p>
 
       <JumpBar
@@ -405,7 +406,7 @@ export function ShopScreen({ state, today, onToggle, onEditItem, onRemoveItem, o
       ) : (
         <div className="empty">
           <EmptyArt keys={['epal', 'roti', 'susu-segar']} />
-          <p>{t('shop.empty')}</p>
+          <p>{t(neverBought ? 'shop.emptyNew' : 'shop.empty')}</p>
         </div>
       )}
 

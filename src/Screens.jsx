@@ -232,10 +232,16 @@ function JumpBar({ sections, prefix = 'sec-' }) {
     return () => io.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  // keep the lit chip visible inside the row
+  // keep the lit chip visible inside the row. Scroll the row only: scrollIntoView also scrolled
+  // the whole page down to the row when the screen opened.
   useEffect(() => {
-    const chip = barRef.current && barRef.current.querySelector('[aria-current="true"]');
-    if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const bar = barRef.current;
+    const chip = bar && bar.querySelector('[aria-current="true"]');
+    if (!chip) return;
+    const l = chip.offsetLeft - 20; // row padding
+    const r = chip.offsetLeft + chip.offsetWidth + 20;
+    if (l < bar.scrollLeft) bar.scrollLeft = l;
+    else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth;
   }, [active]);
   if (sections.length < 2) return null;
   const jump = (id) => {

@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { useEffect, useRef, useState } from 'react';
 import {
   IconBell, IconBellFilled, IconCalendar, IconCalendarFilled, IconShoppingCart, IconShoppingCartFilled, IconChefHatFilled, IconListCheckFilled, IconCamera, IconCheck, IconChefHat, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink,
@@ -119,7 +120,8 @@ export function InstallHint() {
   const { t } = useLang();
   const [show, setShow] = useState(() => {
     try {
-      const installed = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+      // The Android app is already installed.
+      const installed = Capacitor.isNativePlatform() || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
       const phone = window.matchMedia('(pointer: coarse)').matches;
       return phone && !installed && !localStorage.getItem(INSTALL_KEY);
     } catch {

@@ -1,0 +1,8 @@
+{
+  "appId": "com.afi.stokdapur",
+  "appName": "Stok Dapur",
+  "webDir": "dist",
+  "plugins": {
+    "SystemBars": { "style": "LIGHT" }
+  }
+}

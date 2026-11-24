@@ -99,6 +99,61 @@ The phone starts fresh. Nothing on your MacBook's localhost copy carries over.
 
 After a deploy, the installed app picks up the new version the next time you open it.
 
+## Android APK (Capacitor)
+
+The same app, packaged as an Android app you install from a file. The web app on Cloudflare doesn't change.
+
+**One-time setup on the Mac**
+
+1. Install Android Studio, open it once and finish the setup wizard (Standard). That installs the Android SDK.
+2. Install JDK 21. Android Studio's own Java is too new for this Gradle version. Temurin 21 from adoptium.net works; the scripts find it with `/usr/libexec/java_home -v 21`.
+
+**Build and install a test copy**
+
+```
+npm run apk
+```
+
+It builds the web app, copies it into `android/`, builds a debug APK and prints its path (`android/app/build/outputs/apk/debug/app-debug.apk`).
+
+To install: plug the phone in with USB debugging on (Settings → About phone → tap Build number 7 times, then Settings → System → Developer options → USB debugging), and run
+
+```
+~/Library/Android/sdk/platform-tools/adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Or send the APK file to the phone and open it there (Android asks once to allow installing from that app).
+
+**Signed release APK**
+
+A release APK is signed with your own key. The key stays outside the repo; if you lose it you can't update the app over the top, only uninstall and reinstall, which wipes its data. Keep a copy somewhere safe (password manager or a backup drive).
+
+1. Create the key once (it asks for a password and your name; the rest can be blank):
+   ```
+   mkdir -p ~/keys
+   keytool -genkeypair -v -keystore ~/keys/stok-dapur.jks -alias stokdapur -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   (`keytool` is in the JDK: `$(/usr/libexec/java_home -v 21)/bin/keytool` if it isn't on your path.)
+2. Tell Gradle where it is, in `~/.gradle/gradle.properties` (your home folder, not the repo):
+   ```
+   STOKDAPUR_STORE_FILE=/Users/<you>/keys/stok-dapur.jks
+   STOKDAPUR_STORE_PASSWORD=<the password>
+   STOKDAPUR_KEY_ALIAS=stokdapur
+   STOKDAPUR_KEY_PASSWORD=<the password>
+   ```
+3. `npm run apk:release` prints the path of the signed `app-release.apk`.
+
+A debug copy and a release copy are signed differently, so Android won't install one over the other. Uninstall first (that wipes the APK's data).
+
+**Good to know**
+
+- **Updates don't arrive by themselves.** After a change: `npm run apk` (or `apk:release`) and install again over the top. Data is kept when installing over the top with the same key.
+- **Its data is separate.** The APK keeps its own stock, recipes and photos. Nothing is shared with the home-screen web app or the browser.
+- No expiry notifications in the APK yet (the bell is hidden there).
+- Cover photos from links go through `https://stok-dapur.pages.dev/api/cover`, so they need the internet. Everything else works offline.
+- Android's back button closes the top sheet, then goes back to Stock, then leaves the app.
+- Icons and splash come from `assets/` (made from `public/icon-maskable-512.png` on cream). To redo them: `npx capacitor-assets generate --android --iconBackgroundColor '#f3eee4' --iconBackgroundColorDark '#f3eee4' --splashBackgroundColor '#f3eee4' --splashBackgroundColorDark '#f3eee4'`.
+
 ## Weekly plan
 
 - **This week** sits at the top of Recipes: a rolling 7 days from today. Tap a day to plan it; past days drop off by themselves.

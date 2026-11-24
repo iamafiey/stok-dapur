@@ -16,6 +16,8 @@ import { sampleBatches, seedState } from './seed.js';
 import { useLang } from './lang.jsx';
 import { PlanDaySheet, PlanPickSheet, markPlanned, useDayLabel } from './plan.jsx';
 import { recipeView } from './i18n.js';
+import { Capacitor } from '@capacitor/core';
+import { App as NativeApp } from '@capacitor/app';
 
 const TABS = [
   ['stok', 'nav.stock', 'stock'],
@@ -97,6 +99,17 @@ export default function App() {
       tip
     );
   };
+
+  // Android back button: close the top sheet (Sheet closes the top one on Escape), else go to Stock, else leave.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const h = NativeApp.addListener('backButton', () => {
+      if (document.querySelector('.backdrop')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      else if (tab !== 'stok') { setTab('stok'); window.scrollTo(0, 0); }
+      else NativeApp.exitApp();
+    });
+    return () => { h.then((x) => x.remove()); };
+  }, [tab]);
 
   /* ---- overlay stack ---- */
   const push = (o) => setStack((s) => [...s, o]);

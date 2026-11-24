@@ -4,6 +4,7 @@ A personal household food-stock tracker for Afi (Bangi, Malaysia). Its job: stop
 In Shop you tick things into the basket and tap Done shopping; the app shows what to use first, and it suggests what to cook from **her own** saved recipes.
 
 Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home-screen app.
+Also builds as an Android APK with Capacitor (`npm run apk`, see "Android APK" below). The web app is the main one; the APK must never change how the web app behaves.
 
 ## Working with Afi
 
@@ -28,6 +29,7 @@ Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home
 - UI icons: `@tabler/icons-react` only, mapped by name in `src/ui.jsx` (`Icon`).
 - Food pictures: her own watercolour stickers in `public/food/<key>.webp` (109 foods, 192px WebP).
 - PWA via `vite-plugin-pwa` (installable, offline, auto-updates on next open; registered in `src/main.jsx`).
+- Android: Capacitor 8 (`capacitor.config.json`, `android/`), see "Android APK" below.
 - Tests: `node --test tests/logic.test.js`. Covers the logic in `src/logic.js` plus i18n parity. Keep them passing and add tests for new logic.
 
 ## Files
@@ -44,6 +46,18 @@ Live on Cloudflare Pages (`npm run deploy`) and installed on her phone as a home
 - `functions/api/push.js`: `PUT /api/push {endpoint, days}` / `DELETE {endpoint}` into KV binding `PUSH` (bound in root `wrangler.toml`). Real push-service hosts only, dates only, key = SHA-256 of the endpoint.
 - `worker/`: separate Worker `stok-dapur-nudge`, cron `0 1 * * *` (9:00 MYT). Sends empty VAPID-signed pushes to phones due today; forgets 404/410. Deploy with `cd worker && npx wrangler deploy` (not part of `npm run deploy`). Private key is the Worker secret `VAPID_PRIVATE_KEY` (copy in gitignored `worker/vapid.local.json`); public key is in `src/push.js` and `worker/wrangler.toml`. New keys mean turning notifications off and on again on the phone.
 - `functions/api/cover.js`: Pages Function `GET /api/cover?url=` returns a link's cover image (YouTube oEmbed, blog `og:image`). Stateless; http(s) only, blocks local/private hosts, 5s timeout, size caps. Not served by `npm run dev`; test with `npx wrangler pages dev dist`. TikTok oEmbed gives no thumbnail and Instagram/Facebook need a token, so those fall back to adding a photo.
+
+## Android APK
+
+- Capacitor 8, app id `com.afi.stokdapur`, webDir `dist`. `android/` is committed (build output is gitignored).
+- `npm run apk`: build, `cap sync android`, `gradlew assembleDebug`, prints the APK path. `npm run apk:release`: signed release APK. Needs JDK 21 (`/usr/libexec/java_home -v 21`; Android Studio's bundled Java 25 is too new for Gradle 8.14). Release signing reads `STOKDAPUR_*` from `~/.gradle/gradle.properties`; the keystore lives in `~/keys/`, never in the repo. README has the walkthrough.
+- Native-only code is behind `Capacitor.isNativePlatform()`: no service worker (`main.jsx`); Android back button in `App.jsx` (dispatches Escape so `Sheet` closes the top sheet, else Stock tab, else exit); `fetchCover` calls `https://stok-dapur.pages.dev/api/cover` (CORS in `functions/api/cover.js` allows `https://localhost` and the site).
+- Status/navigation bars: cream with dark icons (`SystemBars.style: LIGHT` in `capacitor.config.json`, cream `windowBackground` in `android/app/src/main/res/values/styles.xml`).
+- Photo picking: `MainActivity.java` adds Camera to the file input's chooser. No CAMERA permission on purpose (declaring it would make the camera intent need a runtime grant).
+- Icons and splash: `assets/` → `npx capacitor-assets generate --android ...` (command in README).
+- The bell hides itself in the APK (no Web Push in Android WebView). Local notifications are not built.
+- APK updates mean rebuilding and reinstalling. The APK's data is separate from the web app's.
+- Testing: the API 37 emulator doesn't boot on this Intel Mac (software GPU). Test on her Pixel 3 over USB (`adb install -r ...`).
 
 ## Data model (localStorage `dapur-stok-v1`, state `v: 5`, `STATE_V` in logic.js)
 

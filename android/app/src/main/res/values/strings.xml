@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Stok Dapur</string>
+    <string name="title_activity_main">Stok Dapur</string>
+    <string name="package_name">com.afi.stokdapur</string>
+    <string name="custom_url_scheme">com.afi.stokdapur</string>
+</resources>

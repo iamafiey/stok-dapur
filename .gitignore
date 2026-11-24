@@ -3,3 +3,7 @@ dist/
 .wrangler/
 worker/vapid.local.json
 worker/.dev.vars
+# Android signing: the keystore lives outside the repo; these are a safety net
+*.jks
+*.keystore
+keystore.properties

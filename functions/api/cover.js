@@ -84,7 +84,7 @@ async function findImage(u) {
   return found ? new URL(found, res.url || u.href).href : null;
 }
 
-export async function onRequestGet({ request }) {
+async function cover(request) {
   const page = safeUrl(new URL(request.url).searchParams.get('url') || '');
   if (!page) return fail(400);
   try {
@@ -99,4 +99,15 @@ export async function onRequestGet({ request }) {
   } catch {
     return fail(502);
   }
+}
+
+// The Android app (Capacitor serves it from https://localhost) calls this from another origin.
+const ORIGINS = ['https://localhost', 'https://stok-dapur.pages.dev'];
+
+export async function onRequestGet({ request }) {
+  const res = await cover(request);
+  const origin = request.headers.get('origin');
+  res.headers.set('vary', 'Origin');
+  if (ORIGINS.includes(origin)) res.headers.set('access-control-allow-origin', origin);
+  return res;
 }

@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 // Recipe photos live in IndexedDB (localStorage is too small). A recipe only keeps the photo id.
 import { uid } from './logic.js';
 
@@ -64,8 +65,10 @@ export async function shrink(blob, max = 640) {
 }
 
 // From the recipe link, via our Pages Function. Throws if there's no usable picture.
+// The Android app isn't served from the site, so it calls the site by its full address.
+const API = Capacitor.isNativePlatform() ? 'https://stok-dapur.pages.dev' : '';
 export async function fetchCover(link) {
-  const res = await fetch(`/api/cover?url=${encodeURIComponent(link)}`);
+  const res = await fetch(`${API}/api/cover?url=${encodeURIComponent(link)}`);
   const blob = await res.blob();
   if (!res.ok || !blob.type.startsWith('image/')) throw new Error('no-cover');
   return blob;

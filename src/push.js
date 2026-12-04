@@ -11,7 +11,8 @@ const NATIVE = Capacitor.isNativePlatform();
 
 // Public half of the VAPID pair; the private half is a secret on the worker.
 const KEY = 'BHokP3L5ioAphwHnhnJ0Hj9re8-6UjnQykbgdBNDzd9S8UaaSph82071xprYeZSlojV9LzIGD8Gcsy6VlUr26-Y';
-// Present = on. Holds the list of mornings last sent, so a change only goes out when the list changes.
+// Present = on. Holds the push address and list of mornings last sent ("<endpoint> <list>"),
+// so something only goes out when one of them changes. On Android it holds the last schedule.
 const FLAG = 'dapur-stok-push';
 const CACHE = 'stok-push';
 
@@ -45,17 +46,26 @@ export async function syncPush(state, today, t, name) {
   const texts = Object.fromEntries(days.map(({ day, batches }) => [day, t('push.body', { list: batches.map(name).join(', ') })]));
   const words = { title: t('push.title'), body: t('push.generic'), days: texts };
   await (await caches.open(CACHE)).put('/push-text', new Response(JSON.stringify(words)));
+  // iPhone can swap the push address without telling us (or lose it), so the address is part of
+  // what's compared: a new address always goes out, and a lost one is made again (permission is already given).
+  const sub = await subscription(true);
   const list = JSON.stringify(Object.keys(texts));
-  if (localStorage.getItem(FLAG) === list) return;
-  const sub = await subscription(false);
-  if (!sub) return;
+  const sent = `${sub.endpoint} ${list}`;
+  const old = localStorage.getItem(FLAG) || '';
+  if (old === sent) return;
   const r = await fetch('/api/push', {
     method: 'PUT',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ endpoint: sub.endpoint, days: JSON.parse(list) }),
   });
-  if (r.ok) localStorage.setItem(FLAG, list);
+  if (!r.ok) return;
+  localStorage.setItem(FLAG, sent);
+  const was = old.split(' ')[0];
+  if (was.startsWith('https://') && was !== sub.endpoint) forget(was).catch(() => {});
 }
+
+const forget = (endpoint) =>
+  fetch('/api/push', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint }) });
 
 // Android: replace the scheduled reminders whenever the list of mornings or their words change.
 // FLAG holds what was last scheduled.
@@ -97,7 +107,7 @@ export async function turnOffPush() {
   const sub = await subscription(false);
   if (sub) {
     // If this can't reach the server, the next push there gets "gone" back and the worker forgets it.
-    await fetch('/api/push', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+    await forget(sub.endpoint).catch(() => {});
     await sub.unsubscribe();
   }
   localStorage.removeItem(FLAG);
